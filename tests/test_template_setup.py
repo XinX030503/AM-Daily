@@ -100,12 +100,78 @@ class TemplateTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("github.event.repository.private", workflow)
-        self.assertIn("vars.ENABLE_DAILY_SCHEDULE == 'true'", workflow)
+        self.assertIn("vars.ENABLE_DAILY_SCHEDULE != 'false'", workflow)
+        self.assertNotIn("vars.ENABLE_DAILY_SCHEDULE == 'true'", workflow)
+        for step_id in ("recover", "commit_recovery"):
+            condition = (
+                workflow.split(f"id: {step_id}\n", 1)[1]
+                .split("if:", 1)[1]
+                .splitlines()[0]
+            )
+            self.assertIn("steps.sync_state.outcome == 'success'", condition)
+            self.assertIn(
+                "(github.event_name == 'workflow_dispatch' || steps.sync_state.outputs.schedule_ready == 'true')",
+                condition,
+            )
         self.assertLess(workflow.index("default: true"), workflow.index("      force:"))
         self.assertIn("--apply --persist-remote", workflow)
         self.assertIn("--recover --persist-remote", workflow)
         self.assertIn("secrets.LISTENER_PREFERENCES", workflow)
         self.assertIn("APPLE_USER_TOKEN: ${{ secrets.APPLE_USER_TOKEN }}", workflow)
+
+    def test_schedule_requires_a_verified_completion_record(self):
+        completed = {
+            "plan_id": "plan-1",
+            "date": "2026-12-21",
+            "completed_at": "2026-12-21",
+            "track_count": 20,
+        }
+        self.assertFalse(dj.has_verified_update(dj.empty_state()))
+        self.assertFalse(
+            dj.has_verified_update({"last_run": {"date": completed["date"]}})
+        )
+        for name, value in (
+            ("plan_id", ""),
+            ("date", "invalid"),
+            ("completed_at", None),
+            ("track_count", 0),
+            ("track_count", True),
+        ):
+            with self.subTest(field=name):
+                state = {"last_completed_update": completed | {name: value}}
+                self.assertFalse(dj.has_verified_update(state))
+
+        self.assertTrue(dj.has_verified_update({"last_completed_update": completed}))
+        self.assertTrue(
+            dj.has_verified_update(
+                {
+                    "last_completed_update": completed,
+                    "pending_update": {"plan_id": "next-plan"},
+                }
+            )
+        )
+
+    def test_sync_cli_emits_authoritative_gate_without_creating_clients(self):
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            mock.patch.object(dj, "load_dotenv"),
+            mock.patch.object(dj, "sync_state_from_remote") as sync,
+            mock.patch.object(dj, "load_apple_adapter") as apple,
+            mock.patch.object(dj, "LLMClient") as llm,
+        ):
+            output = Path(temp) / "github-output"
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+                for ready in (False, True):
+                    sync.return_value = {"schedule_ready": ready}
+                    self.assertEqual(dj.main(["--sync-state"]), 0)
+                sync.side_effect = dj.DailyDJError("Cannot fetch state")
+                self.assertEqual(dj.main(["--sync-state"]), 1)
+            self.assertEqual(
+                output.read_text(encoding="utf-8").splitlines(),
+                ["schedule_ready=false", "schedule_ready=true"],
+            )
+        apple.assert_not_called()
+        llm.assert_not_called()
 
     def test_cli_dry_run_checks_both_configured_playlist_ids_before_selection(self):
         fake = FakeApple()

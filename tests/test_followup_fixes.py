@@ -151,6 +151,7 @@ class RerunRemoteSyncTests(unittest.TestCase):
             self.assertEqual(info["branch"], "main")
             self.assertEqual(info["commit"], remote_sha)
             self.assertEqual(info["pending_plan_id"], "remote-plan-abc")
+            self.assertFalse(info["schedule_ready"])
             self.assertEqual(info["pending_date"], "2026-12-22")
             synced_bytes = (runner / "state.json").read_bytes()
             self.assertNotEqual(synced_bytes, local_before)
@@ -206,6 +207,25 @@ class RerunRemoteSyncTests(unittest.TestCase):
             )
             self.assertEqual(
                 [t.catalog_id for t in apple.playlists["today"]], ["201", "202"]
+            )
+
+            # A local verified completion should not arm cron until the final
+            # state reaches the default remote branch.
+            observer = root / "scheduled"
+            _git(root, "clone", "-b", "main", str(remote), str(observer))
+            self.assertTrue(dj.has_verified_update(final_state))
+            self.assertFalse(
+                dj.sync_state_from_remote(repo_dir=observer, branch="main")[
+                    "schedule_ready"
+                ]
+            )
+            _git(runner, "add", "state.json")
+            _git(runner, "commit", "-m", "Finish the first verified rotation")
+            _git(runner, "push", "origin", "HEAD:refs/heads/main")
+            self.assertTrue(
+                dj.sync_state_from_remote(repo_dir=observer, branch="main")[
+                    "schedule_ready"
+                ]
             )
 
     def test_sync_refuses_non_fast_forward_diverged_branch(self):

@@ -27,7 +27,7 @@ concurrency:
 jobs:
   daily-dj:
     # Live state includes personal listening and recommendation data.
-    if: ${{ github.event.repository.private && github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY_SCHEDULE == 'true') }}
+    if: ${{ github.event.repository.private && github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.ENABLE_DAILY_SCHEDULE != 'false')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -84,9 +84,15 @@ jobs:
           echo ">>> 正式流程第一步：从远端分支 ${STATE_BRANCH} 同步权威 state.json（覆盖同次 Re-run 的旧触发快照）"
           python daily_dj.py --sync-state
 
+      - name: Report schedule waiting for first successful manual run
+        if: ${{ github.event_name == 'schedule' && steps.sync_state.outputs.schedule_ready == 'false' }}
+        run: |
+          echo "::notice::Scheduled rotation skipped. Run the workflow manually with dry_run unchecked to complete the first verified update."
+          printf '%s\n' '## Scheduled rotation skipped' 'The default branch has no verified playlist update yet. Complete a manual run with dry_run unchecked first.' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Recover pending update
         id: recover
-        if: ${{ steps.sync_state.outcome == 'success' }}
+        if: ${{ steps.sync_state.outcome == 'success' && (github.event_name == 'workflow_dispatch' || steps.sync_state.outputs.schedule_ready == 'true') }}
         run: |
           echo ">>> 恢复阶段：只执行已持久化的 pending_update（同日或跨日），不生成今天的新计划；POST 前先把写入意图推送到远端"
           python daily_dj.py --recover --persist-remote
@@ -95,7 +101,7 @@ jobs:
         id: commit_recovery
         # 即使 Recover 失败，只要产生了需要保存的恢复状态（例如不确定写入标记），也尝试提交推送；
         # 但该提交成功仅代表恢复记录已保存，Prepare 仍要求 recover.outcome == 'success' 才放行。
-        if: ${{ !cancelled() && steps.sync_state.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.sync_state.outcome == 'success' && (github.event_name == 'workflow_dispatch' || steps.sync_state.outputs.schedule_ready == 'true') }}
         run: |
           set -u
           git config user.name "github-actions[bot]"
@@ -196,7 +202,7 @@ jobs:
           fi
 
       - name: Write run summary
-        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) && !(github.event_name == 'schedule' && steps.sync_state.outputs.schedule_ready == 'false') }}
         env:
           PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
           APPLY_OUTCOME: ${{ steps.apply.outcome }}

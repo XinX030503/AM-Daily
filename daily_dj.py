@@ -5880,6 +5880,23 @@ def persist_state_to_remote(
     )
 
 
+def has_verified_update(state: Mapping[str, Any]) -> bool:
+    """Only completed, read-back-verified rotations can enable the schedule."""
+    completed = state.get("last_completed_update")
+    if not isinstance(completed, Mapping):
+        return False
+    plan_id = completed.get("plan_id")
+    track_count = completed.get("track_count")
+    return (
+        isinstance(plan_id, str)
+        and bool(plan_id.strip())
+        and parse_iso_date(completed.get("date")) is not None
+        and parse_iso_date(completed.get("completed_at")) is not None
+        and type(track_count) is int
+        and track_count > 0
+    )
+
+
 def sync_state_from_remote(
     *,
     repo_dir: Path | None = None,
@@ -6028,6 +6045,7 @@ def sync_state_from_remote(
         "pending_plan_id": pending_plan_id,
         "pending_date": pending_date,
         "last_run_date": str(last_run.get("date") or ""),
+        "schedule_ready": has_verified_update(validated),
     }
     update_summary_file({"state_branch": branch_name, "state_commit": commit[:12]})
     logger.info(
@@ -6125,7 +6143,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return write_github_step_summary()
     if args.sync_state:
         try:
-            sync_state_from_remote()
+            info = sync_state_from_remote()
+            if output := os.environ.get("GITHUB_OUTPUT"):
+                ready = "true" if info["schedule_ready"] else "false"
+                try:
+                    with Path(output).open("a", encoding="utf-8") as handle:
+                        handle.write(f"schedule_ready={ready}\n")
+                except OSError as exc:
+                    raise DailyDJError(
+                        "无法写入 GitHub Actions 的定时就绪状态"
+                    ) from exc
             return 0
         except DailyDJError as exc:
             logger.error("%s", redact(str(exc)))
@@ -6151,7 +6178,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                         try:
                             tracks = apple.get_library_playlist_tracks(playlist_id)
                         except AppleMusicError as exc:
-                            raise AppleMusicError(f"「{name}」只读检查失败：{exc}") from None
+                            raise AppleMusicError(
+                                f"「{name}」只读检查失败：{exc}"
+                            ) from None
                         logger.info("「%s」只读检查通过（%s 首）", name, len(tracks))
                 return run_pipeline(config, apple, llm)
             if args.recover:

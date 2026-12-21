@@ -1,5 +1,7 @@
 # Apple Music Daily DJ 部署指南
 
+简体中文 · [English](GUIDE.en.md) · [项目首页](README.zh-CN.md)
+
 本指南以日区 Apple Music 为例。模板自带 Apple Music 网页接入、选歌、双歌单轮转和恢复流程。创建私有仓库并填好四个必填 Secrets 后，即可从 GitHub Actions 开始试跑。
 
 **[Use this template · 一键创建私有副本](https://github.com/XinX030503/apple-music-daily-dj-template/generate)**
@@ -61,7 +63,7 @@ git push -u origin HEAD
 | `LLM_API_KEY` | | 私有仓库 → 仓库 Secret → `LLM_API_KEY` | 必填。使用自己的 AI Studio 或其他兼容服务的 API Key。 |
 | `LLM_MODEL` | | 私有仓库 → 仓库 Secret → `LLM_MODEL` | 模板沿用 `gemini-4-helium`，留空即可使用此默认值。需要覆盖时，填写自己账号可用的模型 ID。 |
 | dry-run 通过后是否正式写入 | | 私有仓库 → 运行表单 → `dry_run` | 建议先保持勾选（`true`，不写入）。日志通过且已关闭自动入库后，另开一次运行并取消勾选（`false`，正式写入）。 |
-| 每日定时 | | 私有仓库 → 仓库 Variable → `ENABLE_DAILY_SCHEDULE` | 保持未设置，等正式验证通过后填 `true`。 |
+| 每日定时 | | 私有仓库 → 仓库 Variable → `ENABLE_DAILY_SCHEDULE` | 留空即可。首次正式写入经回读确认，且最终状态已推送后，定时自动启用。需要暂停时填 `false`。 |
 
 工作流已读取这四个必填 Secrets，无需编辑 YAML。网页接入所需的另一个凭据由内置模块从 Apple Music 的公开网页资源加载，无需另填。如果 Apple 网页接口变动，先查看运行日志和 [Apple 接入说明](APPLE-ADAPTER.md)。
 
@@ -83,12 +85,14 @@ git push -u origin HEAD
 
 本地运行可用 `python scripts/configure.py` 生成被 Git 忽略的 `.env`。它只填写非密钥设置，并保留已有文件。也可手动复制 [`.env.example`](.env.example)。本地文件与 GitHub 设置分别维护，修改 `.env` 不会同步到 Actions。
 
-## 4. 先只读试跑，再开启定时
+## 4. 新用户首次部署验证
 
-1. 打开 **Actions → Apple Music Daily DJ → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。进运行日志确认两份歌单均通过只读检查，再看主题、曲目和日区曲库校验数量。试跑会调用模型并可能消耗配额，歌单和 `state.json` 均保持不变。
-2. 检查两个 ID 指向测试歌单，并确认自动入库已关闭。另开一次运行，**取消勾选** `dry_run`，`force` 保持关闭。检查运行摘要、今日歌单的曲目顺序，以及默认分支上的 `state.json`。正常完成后 `pending_update` 应为空。
-3. 下一个业务日再正式运行一次，确认第一天的曲目进了「近7天日推」。同一业务日再次普通运行会跳过已完成的更新。只有确实要替换当天推荐时才启用 `force`。
-4. 验证通过后，将 `ENABLE_DAILY_SCHEDULE` 设为 `true`。默认调度为 UTC 21:23（东京次日 06:23，北京及香港次日 05:23），位置在 [`.github/workflows/daily_dj.yml`](.github/workflows/daily_dj.yml) 的 `on.schedule`。调度可能晚于设定时间。调整 `APP_TIMEZONE` 不会更改 cron。
+1. **只读试跑。** 打开私有仓库的 **Actions → Apple Music Daily DJ → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。运行结束后，展开 **Run daily DJ (dry-run)** 日志。确认两张歌单都显示「只读检查通过」，有效曲目数达到目标（默认 20 首）。试跑可能消耗模型配额，歌单和 `state.json` 都不会改动，也不会启用定时。
+2. **验证实际写入。** 确认两个 ID 指向测试歌单并已关闭自动入库。再次点 **Run workflow**，取消勾选 `dry_run`，继续保持 `force` 关闭。打开 Apple Music 确认「今日推荐」有新曲目。再看 Actions 摘要，确认 **Apple 写入**显示回读已确认，**Git 状态**中最终 `state.json` 已推送。首次运行前两张歌单都为空时，「近7天日推」仍为空是正常的。
+3. **检查第一次定时归档。** 首次正式运行完成回读且最终状态成功推送后，定时自动启用，无需手动填 `true`。下一个计划时段结束后，在 Actions 确认 **schedule** 触发的运行成功。等该运行进入下一个业务日后，检查「近7天日推」是否收录上一轮曲目。同一业务日的重复运行会跳过已完成的更新。
+4. **按需暂停或恢复。** 到 **Settings → Secrets and variables → Actions → Variables**，将 `ENABLE_DAILY_SCHEDULE` 设为 `false` 可暂停每日定时。删除该变量即可恢复自动判断。两种设置下都可以手动运行。
+
+默认计划时间是 UTC 21:23（东京次日 06:23，北京及香港次日 05:23）。GitHub 调度可能延迟。调整 `APP_TIMEZONE` 只会改变业务日期。要改触发时间，请修改 [工作流](.github/workflows/daily_dj.yml) 的 `on.schedule`。首次正式成功前，GitHub 可能照常显示定时触发记录，工作流会提示等待首次正式更新并跳过歌单操作。
 
 如果正式运行停在追加结果不确定的阶段，保留 `pending_update` 和现有歌单，先看 Actions 日志再用正式模式续跑。工作流会从默认分支同步待恢复计划，并先只读核对。若 Apple 返回的歌单暂时缺曲，工作流不会据此盲目重发。核对期间请勿手动删歌或清空恢复计划。
 
@@ -96,7 +100,7 @@ git push -u origin HEAD
 
 ## 5. 离线体验与日常使用
 
-只想体验时，安装 Git 和 Python 3.12 后，按 [README 的命令](README.md#try-it-offline) 运行演示和测试。演示用两天的虚拟歌单与临时状态文件，无需账号，也不消耗 API 配额。输出 `PASS` 表示选歌、归档和画像流程跑通。
+只想体验时，安装 Git 和 Python 3.12 后，按 [README 的命令](README.zh-CN.md#离线体验) 运行演示和测试。演示用两天的虚拟歌单与临时状态文件，无需账号，也不消耗 API 配额。输出 `PASS` 表示选歌、归档和画像流程跑通。
 
 正式使用后，星标和入库会为后续推荐提供正反馈。显式「减少推荐」优先，之后会过滤对应曲目。单独滑删属于可撤销的弱负反馈，之后星标或入库可纠正。状态查询不明确时，不会仅凭滑删屏蔽歌曲。
 
