@@ -25,9 +25,16 @@ Use **your private repository** for the rest of this guide. The workflow runs on
 
 ## 2. Find the Apple Music token and playlist IDs
 
-1. Sign in to [Apple Music on the web](https://music.apple.com/) and create two empty library playlists, **Daily Picks** and **Last 7 Days**.
-2. Open **DevTools → Network** and filter for `amp-api`. Open a library playlist, then select a request with status **200**. In **Headers → Request Headers**, copy the `media-user-token` value into `APPLE_USER_TOKEN`.
-3. Click **Network → Clear** before opening each target playlist. Select its new `p.` request and copy the `p.…` playlist ID after `/v1/me/library/playlists/` in **Headers → General → Request URL**. Use **Daily Picks** for `TODAY_PLAYLIST_ID` and **Last 7 Days** for `HISTORY_PLAYLIST_ID`.
+Sign in to [Apple Music on the web](https://music.apple.com/) with a subscribed account. Create two empty playlists in your personal library, for example **Daily Picks** (「今日推荐」) and **Last 7 Days** (「近7天日推」). Starting with empty playlists keeps your existing music out of the first test.
+
+1. **Open Network and close the Search sidebar.** In desktop Chrome or Edge, press **F12** and open **Network**. If a separate **Search** panel says **No search results**, close it with the **×** beside its title. In the Network panel's own **Filter** box, enter `amp-api` or `domain:amp-api.music.apple.com`.
+2. **Select a 200 request from the Name column.** Open a library playlist in Apple Music to generate requests. Click a **fetch/XHR** row with status **200**. It may have a `{}` icon. Skip **204** rows labeled **Preflight** or using **OPTIONS**. Clicking a request opens its details, with tabs such as **Headers**, **Preview**, and **Response**.
+3. **Copy `media-user-token` from Request Headers.** Select **Headers**, scroll down to **Request Headers**, and copy the full value after `media-user-token` or `Media-User-Token`. Paste only the value into `APPLE_USER_TOKEN`, excluding the header name, colon, quotes, and surrounding whitespace. Its length can vary. If the header is missing, check that the request goes to `amp-api.music.apple.com` and try a different 200 request with `/v1/me/` in its URL. Use only your own session.
+4. **Clear the request list before opening each playlist.** Click **Clear** beside the Network recording dot, then open **Daily Picks**. Click the new 200 request named `p.…`. Under **Headers → General → Request URL**, copy the segment after `/v1/me/library/playlists/` up to the next `/` or `?`. Use it for `TODAY_PLAYLIST_ID`. Clear the list again, open **Last 7 Days**, and repeat for `HISTORY_PLAYLIST_ID`. The two IDs must differ and both begin with `p.`. A share link containing `pl.u-…` will not work.
+
+If a playlist opens without generating a request, keep Network open, switch pages, and reopen the playlist. You can also refresh its page. Start with fresh state if you change Apple accounts. Keep tokens, full headers, and Network exports out of chat, screenshots, and Git commits.
+
+**Editing playlist details preserves the ID.** Changing an existing playlist’s title or description keeps its `p.` library ID, so `TODAY_PLAYLIST_ID` and `HISTORY_PLAYLIST_ID` can stay as they are. If you delete and recreate a playlist, get its new ID and update the corresponding secret, even if you reuse the old name. The next live update will regenerate the daily playlist description.
 
 ### Get a model API key
 
