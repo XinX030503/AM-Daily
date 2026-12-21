@@ -104,6 +104,14 @@ git push -u origin HEAD
 
 正式使用后，星标和入库会为后续推荐提供正反馈。显式「减少推荐」优先，之后会过滤对应曲目。单独滑删属于可撤销的弱负反馈，之后星标或入库可纠正。状态查询不明确时，不会仅凭滑删屏蔽歌曲。
 
+### 手动更改歌单生成提示词
+
+1. 在自己的私有仓库打开 **Code → 根目录 → [`daily_dj.py`](daily_dj.py)**，点击铅笔图标进入编辑。
+2. 搜索 [`build_system_prompt()`](daily_dj.py#L1536) 修改选歌规则、语言要求和主题文案。想改每天送给模型的内容，例如最近播放、反馈或排重列表，则编辑 [`build_user_prompt()`](daily_dj.py#L1637)。保留程序需要的 JSON 字段 `theme`、`intro`、`recommendations`。
+3. 把改动提交或合并到默认分支，再到 **Actions → Apple Music Daily DJ → Run workflow**，保持 `dry_run` 勾选，检查推荐结果和有效曲目数。
+
+如果只想加一句偏好，例如「最近想多听女声 City Pop，少推现场版」，可直接到 **Settings → Secrets and variables → Actions → Secrets** 新增或更新 `LISTENER_PREFERENCES`，无需编辑代码。
+
 | 想调整什么 | 项目路径或设置 |
 | --- | --- |
 | 选歌规则、语言和文案 | [`daily_dj.py`](daily_dj.py) 的 `build_system_prompt()` |

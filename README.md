@@ -2,9 +2,15 @@
 
 English · [简体中文](README.zh-CN.md)
 
-A GitHub Actions template for daily recommendations and two-playlist rotation. It checks picks against your Apple Music storefront, archives the previous selection, confirms new tracks before removing old ones, and uses listener feedback to shape future picks.
+Apple Music Daily DJ is a GitHub Actions template that creates a daily playlist based on your listening habits. It refreshes your daily picks and keeps the previous recommendations in a rolling seven-day archive.
 
 **[Use this template · Create a private repository](https://github.com/XinX030503/apple-music-daily-dj-template/generate)**
+
+## How playlists are generated
+
+1. The workflow builds a prompt from recent plays, heavy rotation, library additions, and feedback such as favorites and Suggest Less. You can also [add your own preferences or edit the prompt](GUIDE.en.md#edit-the-playlist-prompt).
+2. The model proposes 30 candidates for the default 20-track playlist. The selection aims for 12 picks that match your taste, 6 that explore related styles, and 2 that venture further afield.
+3. The workflow checks availability in your Apple Music storefront, filters duplicates and excluded tracks, and archives the previous picks. It confirms the new tracks before removing the old ones. If too few candidates pass, it leaves both playlists unchanged.
 
 ## Deploy to a private repository
 
@@ -13,6 +19,7 @@ A GitHub Actions template for daily recommendations and two-playlist rotation. I
 1. Create a private repository from this template.
 2. Create two personal Apple Music library playlists, 「今日推荐」 and 「近7天日推」. The bundled web adapter uses your Apple Music session token.
 3. Set `APPLE_USER_TOKEN`, `TODAY_PLAYLIST_ID`, `HISTORY_PLAYLIST_ID` and `LLM_API_KEY` under **Settings → Secrets and variables → Actions** in your private repository. The [deployment guide](GUIDE.en.md#2-find-the-apple-music-token-and-playlist-ids) shows how to find the Apple Music values.
+
 ## Verify your first deployment
 
 1. Open **Actions → Apple Music Daily DJ → Run workflow** on the default branch. Leave `dry_run` checked and `force` unchecked. Confirm that the logs show both playlists passed their read-only checks and the run reached the target track count.

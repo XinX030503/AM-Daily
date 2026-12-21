@@ -102,6 +102,14 @@ Install Git and Python 3.12, then use the [README commands](README.md#try-it-off
 
 Favoriting or adding a song to your library provides positive feedback. An explicit **Suggest Less** takes priority and filters the song out of future picks. Removing a track from the daily playlist is weaker feedback and can be reversed by favoriting the track or adding it to your library. A failed or inconclusive lookup does not turn a removal alone into a block.
 
+### Edit the playlist prompt
+
+1. In your private repository, open **Code** and select [`daily_dj.py`](daily_dj.py) at the repository root. Click the pencil icon to edit it.
+2. Find [`build_system_prompt()`](daily_dj.py#L1536) to change selection rules, language requirements, and playlist copy. Edit [`build_user_prompt()`](daily_dj.py#L1637) to change the daily listening history, feedback, and exclusions sent to the model. Keep the expected JSON fields `theme`, `intro`, and `recommendations`.
+3. Commit or merge the change to the default branch. Open **Actions → Apple Music Daily DJ → Run workflow**, leave `dry_run` checked, and review the picks and track count.
+
+For a simple preference such as “more City Pop with female vocals and fewer live versions,” add or update the `LISTENER_PREFERENCES` secret under **Settings → Secrets and variables → Actions → Secrets**. No code changes are needed.
+
 | What to change | Project file or setting |
 | --- | --- |
 | Selection rules, languages, and copy | `build_system_prompt()` in [`daily_dj.py`](daily_dj.py) |
