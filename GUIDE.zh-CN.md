@@ -27,9 +27,9 @@ git push -u origin HEAD
 
 用有 Apple Music 订阅的账号打开 [Apple Music 网页版](https://music.apple.com/) 并登录。在个人资料库创建两个空歌单，命名为 **「今日推荐」** 和 **「近7天日推」**。首次部署建议使用新建的空歌单。
 
-1. **打开 Network，关闭 Search。** 在桌面 Chrome 或 Edge 按 **F12** 打开开发者工具，再点 **Network（网络）**。如果旁边打开了写着 **Search** 或 **No search results** 的侧栏，点该侧栏标题右侧的 **×**。确认 Network 请求列表已经展开。在 Network 自己的 **Filter** 框输入 `amp-api`，也可以用 `domain:amp-api.music.apple.com` 精确筛选。
-2. **在 Name 列点击一条 200 请求。** 在 Apple Music 网页点开任一资料库歌单，让 Network 出现新请求。选中状态为 **200** 且类型为 **fetch/XHR** 的一行。这类请求名称前有时会显示 `{}` 图标。跳过状态为 **204**、类型为 **Preflight** 或方法为 **OPTIONS** 的预检行。选中具体请求后才会出现详情区，顶部通常有 **Headers**、**Preview**、**Response** 等标签。
-3. **在 Request Headers 复制 `media-user-token`。** 点详情区的 **Headers（标头）**，向下展开 **Request Headers（请求标头）**，找到 `media-user-token` 或 `Media-User-Token`。复制冒号后的完整值，填进 GitHub 的 `APPLE_USER_TOKEN`。不要复制字段名、冒号、引号或两侧的空格。Token 长度可能变化。如果这一行没有该字段，确保请求确实发往 `amp-api.music.apple.com`，再打开另一条带 `/v1/me/` 的 200 请求。只复制自己的会话凭据。
+1. **打开 Network，关闭 Search。** 在桌面 Chrome 或 Edge 按 **F12** 打开开发者工具，再点 **Network（网络）**。确认 Network 请求列表已经展开。在 Network 自己的 **Filter** 框输入 `amp-api`，也可以用 `domain:amp-api.music.apple.com` 精确筛选。
+2. **在 Name 列点击一条 200 请求。** 在 Apple Music 网页点开任一资料库歌单，让 Network 出现新请求。选中状态为 **200** 且类型为 **fetch/XHR** 的一行。这类请求名称前有时会显示 `{}` 图标。
+3. **在 Request Headers 复制 `media-user-token`。** 点详情区的 **Headers（标头）**，向下展开 **Request Headers（请求标头）**，找到 `media-user-token` 或 `Media-User-Token`。复制冒号后的完整值，填进 GitHub 的 `APPLE_USER_TOKEN`。不要复制字段名、冒号、引号或两侧的空格。Token 长度可能变化。
 4. **分别清空请求列表，再记录两个 ID。** 点击 Network 左上角录制圆点旁的 **Clear（清除）** 按钮，再打开 Apple Music 侧栏的 **「今日推荐」**。从新请求中点开状态为 **200**、名称以 `p.` 开头的那行。在 **Headers → General → Request URL** 中，找到 `/v1/me/library/playlists/` 后的 `p.…`，只复制到下一个 `/` 或 `?` 之前，填入 `TODAY_PLAYLIST_ID`。再清空一次，打开 **「近7天日推」**，按相同步骤取得 `HISTORY_PLAYLIST_ID`。两个 ID 必须不同，都以 `p.` 开头。分享链接里的 `pl.u-…` 不能使用。
 
 如果点歌单后没有新请求，保持 Network 开着，先切换到别的页面，再打开目标歌单。仍没有请求时可在目标歌单页面刷新。换账号时从空白状态重新部署。不要导出 Network 记录，也不要把完整请求头、截图或 Token 发到聊天或公开仓库。
