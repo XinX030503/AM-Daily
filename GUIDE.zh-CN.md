@@ -1,104 +1,114 @@
-# 从零搭建 Apple Music Daily DJ
+# Apple Music Daily DJ 部署指南
 
-这套模板把私有版的每日选歌、双歌单轮转、反馈学习和写入恢复拆成一份空白项目。你可以先离线跑通，再决定是否接入自己的 Apple Music 账号。它没有内置 Apple 接入模块。真正更新歌单需要你提供有相应权限的接入模块，仅填密钥和歌单 ID 无法完成实机部署。
+本指南以日区 Apple Music 为例。可以先用虚拟数据体验，再在自己的 GitHub 私有仓库里配置「AI 今日推荐」与「近7天日推」。模板提供选歌、轮转、反馈和恢复流程。接入真实账号前，你需要自行提供符合 [Apple 接入契约](APPLE-ADAPTER.md) 的 `daily_dj_adapter.py`，并确认它有权限读取资料库和更新歌单。
 
-```mermaid
-flowchart LR
-    A["复制空白模板"] --> B["离线验证轮转和学习"]
-    B --> C["准备个人账号、密钥和两个歌单"]
-    C --> D["接入已授权的 Apple 模块"]
-    D --> E["只读试跑"]
-    E --> F["用测试歌单正式跑两天"]
-    F --> G["开启每日定时"]
-```
+## 1. 创建私有仓库
 
-## 1. 准备工具和账号
+1. 登录 GitHub，打开[模板仓库](https://github.com/XinX030503/apple-music-daily-dj-template)，点击 **Use this template → Create a new repository**。
+2. 在 **Repository name** 填写自己的仓库名，例如 `apple-music-daily-dj`。GitHub 网页要求填写仓库名。选择 **Private** 后创建仓库。
+3. 如需在终端推送接入模块，运行 `gh auth login`，选择 GitHub.com、HTTPS 和浏览器登录，并同意设置 Git 身份验证。网页创建和编辑仓库无需自行生成 PAT。
 
-- **先体验**：安装 [Git](https://git-scm.com/install/) 和 [Python 3.12](https://www.python.org/downloads/)。在 Windows 打开 PowerShell，在 macOS 打开终端。输入 `git --version` 和 `python --version`。如果 Python 命令找不到，Windows 可试 `py -3.12`，macOS 可试 `python3`，后文的 `python` 也相应替换。
-- **云端运行**：到 [GitHub](https://github.com/signup) 注册，按提示验证邮箱。接入真实账号前创建一个 **Private** 仓库，保持 Actions 可用。工作流会把状态提交到默认分支，仓库必须允许工作流使用 `contents: write`，并且默认分支规则须允许这些状态提交。
-- **生成推荐**：登录 [Google AI Studio](https://aistudio.google.com/apikey)，选择或创建项目，然后创建 API Key。可以参考 [Gemini API 密钥指南](https://ai.google.dev/gemini-api/docs/api-key) 和 [OpenAI 兼容接口文档](https://ai.google.dev/gemini-api/docs/openai)。账号、模型、地区和配额会影响可用性。模板保留私有版的模型名 `gemini-4-helium`，请检查自己的项目是否可用。收到 404 或模型权限错误时，把 `LLM_MODEL` 换为你账号可访问的模型 ID。请先了解你所用服务的数据处理和费用，因为选歌上下文会把部分听歌记录、反馈和收藏信息交给模型服务。
-- **真实歌单和反馈**：需要订阅 Apple Music，并提供自己的授权接入，详见 [Apple adapter contract](APPLE-ADAPTER.md)。仅体验离线演示时，可以跳过 GitHub、Google 与 Apple 账号。
-
-## 2. 一条命令复制模板
-
-在终端执行以下命令，从公开仓库复制双歌单轮转版：
+若页面没有 **Use this template**，可先克隆模板，再创建一个不预填 README、许可证或 `.gitignore` 的空白私有仓库。把下方示例地址替换成自己的仓库地址。
 
 ```sh
 git clone https://github.com/XinX030503/apple-music-daily-dj-template.git apple-music-daily-dj
 cd apple-music-daily-dj
-python -m pip install -r requirements.txt
-python scripts/demo.py
-python -m unittest discover -s tests
-```
-
-也可以下载 [双歌单轮转版源码 ZIP](https://github.com/XinX030503/apple-music-daily-dj-template/archive/refs/heads/rotation.zip)，解压后进入含 `daily_dj.py` 的目录。如拿到单独分发的 `Apple-Music-Daily-DJ-Rotation.bundle`，也可用 `git clone Apple-Music-Daily-DJ-Rotation.bundle apple-music-daily-dj`。离线演示用两天的虚拟歌单和虚拟评分，打印 `PASS` 时，代表第二天归档了第一天的曲目、换好了今日歌单，并且把新生成的画像传给了第二天选歌。演示只用临时状态文件，不消耗 API 配额。
-
-要在 GitHub 上部署，先创建自己的**空白私有仓库**，不要让 GitHub 自动生成 README。将 `origin` 改为你自己的私有仓库地址，再把当前分支推送到私有仓库。请先把下面地址替换为你自己的。
-
-```sh
 git remote set-url origin https://github.com/YOUR-USERNAME/YOUR-PRIVATE-REPO.git
 git push -u origin HEAD
 ```
 
-如果使用 ZIP，可先执行 `git init -b rotation`、`git add .` 和 `git commit -m "Initial Daily DJ template"`，然后用 `git remote add origin` 添加自己的地址，再推送。首次 Git 操作时，可按 GitHub 提示在浏览器中登录授权。也可以打开公开仓库，选择 **Use this template → Create a new repository → Private**，直接创建轮转版的私有副本。
+从第 2 节起，所有 GitHub 设置都在**你创建的私有仓库**里操作。工作流只在私有仓库的默认分支执行。正式运行会提交 `state.json`，默认分支的规则需要允许工作流用 `contents: write` 推送状态。
 
-## 3. 创建两个歌单并取得 ID
+## 2. 准备 Apple Music 和模型
 
-1. 用将要授权的 Apple Music 账号创建两个不同的**个人资料库歌单**，例如 `Daily DJ` 和 `Daily DJ Archive`。测试阶段请用新建空歌单。
-2. 通过你自己的已授权模块列出该账号的资料库歌单。按歌单名称匹配，并从返回结果读取各自的 `id`。官方接口示例见 [Get All Library Playlists](https://developer.apple.com/documentation/applemusicapi/get-all-library-playlists)。
-3. 把今日歌单的 `p.…` 填入 `TODAY_PLAYLIST_ID`，归档歌单的填入 `HISTORY_PLAYLIST_ID`。分享链接的 `pl.u-…` 不能直接用。确认两项不同，两张歌单都能被同一个授权账号完整读出。
-4. 歌单改名时仍按 ID 寻址。删掉重建或切换 Apple 账号时，要为两个歌单重新查 ID。更换账号或资料库时，请使用新的私有副本和空白状态，避免旧账号的待恢复计划操作到新账号。
+1. 用准备授权的 Apple Music 账号新建两个空的**个人资料库歌单**，建议命名为 **「AI 今日推荐」** 和 **「近7天日推」**。首轮测试请用专用空歌单，避免影响已有歌单。
+2. 用你的已授权接入模块[列出资料库歌单](https://developer.apple.com/documentation/applemusicapi/get-all-library-playlists)，按名称找到对应的 `id`。两个 ID 都以 `p.` 开头，且必须不同。分享链接里的 `pl.u-…` 无法用于此处。只改歌单名称通常无需更新配置。删除重建后要重新查 ID。换 Apple Music 账号时，请从空白状态开始部署。
+3. 确认你的接入模块可以读取两份歌单、追加和移除曲目、更新歌单简介。将 `daily_dj_adapter.py` 放在私有仓库根目录，并把它需要的依赖加入 `requirements.txt`。凭据单独放在 Secrets 中。
+4. 在 [Google AI Studio](https://aistudio.google.com/apikey) 创建自己的 API Key。使用模板默认的 `gemini-4-helium` 前，请确认账号和项目有权限调用。收到模型不可用或权限错误时，选用当前服务实际提供给你账号的模型 ID。切换服务时一起检查 Key、模型名和 [OpenAI 兼容 API 地址](https://ai.google.dev/gemini-api/docs/openai)。推荐请求会把部分听歌记录和反馈发给模型服务，请先了解服务的费用及数据处理方式。
 
-## 4. 逐项填自己的值
+### 使用网页会话的接入模块
 
-本机运行 `python scripts/configure.py` 可以交互生成被 Git 忽略的 `.env`。它只收集区服、时区、两个歌单 ID 和模型名，不收集密钥，不上传文件，也不会覆盖已有 `.env`。手动配置时，可以复制 `.env.example` 为 `.env`。GitHub Actions 只使用下列 Secrets 和 Variables，需要在网页单独填写。
+若你自己提供的接入模块明确要求网页会话的 `media-user-token`，可在桌面浏览器登录自己的 [Apple Music](https://music.apple.com/)。打开开发者工具的 **Network** 面板，筛选 `amp-api`，再点开自己创建的歌单。
 
-打开自己的私有仓库，依次进入 **Settings → Secrets and variables → Actions**。密钥用 **Secrets → New repository secret**。普通运行设置用 **Variables → New repository variable**。
+- 在发往 `amp-api.music.apple.com` 的请求中打开 **Headers → Request Headers**，找到 `media-user-token`。只把字段值录入对应 Secret。使用官方 MusicKit 授权的接入模块时，请按该模块的说明授权。
+- 分别打开两个歌单，在对应的 `/v1/me/library/playlists/p.…` 请求中核对它们的 ID。只复制 `p.` 开头的路径片段。
 
-| 设置 | 本地路径 | GitHub 位置 | 如何填 |
+网页请求结构可能变动。找不到相应字段时，请回到接入模块的授权流程。不要导出或共享 Network 记录，也不要把请求头粘贴到聊天或日志里。
+
+### 正式写入前关闭自动入库
+
+在使用同一资料库的设备上检查音乐设置，避免加入日推歌单的歌曲自动进入主资料库。
+
+- **iPhone**：[设置 → App → 音乐](https://support.apple.com/guide/iphone/create-edit-and-delete-playlists-iph21addc265/ios)，关闭「添加播放列表歌曲」。
+- **Mac**：[音乐 → 设置 → 高级](https://support.apple.com/guide/music/change-advanced-settings-mus3a4e3959/mac)，在「添加以下项目时将歌曲加入资料库」下关闭「播放列表」（英文为 **Add songs to Library when adding to → Playlists**）。
+
+## 3. 部署填写表
+
+「你的填写」列留空供自行核对。请直接在 GitHub 对应页面录入实际值。不要把填过的表、密钥、会话请求头或截图提交到仓库或发到聊天里。
+
+- **仓库 Secret** 指 **私有仓库 → Settings → Secrets and variables → Actions → Secrets → New repository secret**。名称填写表中的变量名，值私下录入。
+- **仓库 Variable** 指 **私有仓库 → Settings → Secrets and variables → Actions → Variables → New repository variable**。
+- **运行表单** 指 **私有仓库 → Actions → Apple Music Daily DJ → Run workflow**。选择私有仓库的默认分支。
+
+| 字段 | 你的填写 | GitHub 路径 | 填写说明 |
 | --- | --- | --- | --- |
-| `TODAY_PLAYLIST_ID` | `.env` | Secret | 今日歌单的 `p.…` |
-| `HISTORY_PLAYLIST_ID` | `.env` | Secret | 历史歌单的另一个 `p.…` |
-| `LLM_API_KEY` | `.env` | Secret | 你在 AI Studio 或其他 LLM 服务生成的密钥 |
-| Apple 授权 | `daily_dj_adapter.py` 由你提供，值写在 `.env` | Secret，按你的模块字段名创建并在 `.github/workflows/daily_dj.yml` 的 job `env` 映射 | 使用你自己的账号和获准的接入 |
-| `APPLE_STOREFRONT` | `.env` | Secret | 与资料库账号匹配。默认 `jp`，可选 `cn`、`us` 等 Apple 区服 |
-| `LLM_BASE_URL`、`LLM_MODEL` | `.env` | Secret | 默认 Google 的 OpenAI 兼容地址与 `gemini-4-helium`。更换服务须同时校对地址、键和模型 ID |
-| `LISTENER_PREFERENCES` | `.env`，可选 | Secret | 可留空。建议短句写喜欢的语种、曲风、艺人、想探索和想避开的方向。最多 2,000 字符 |
-| `APP_TIMEZONE` | `.env` | Variable | 默认 `Asia/Tokyo`。国区可用 `Asia/Shanghai`，美区按所在地，例如 `America/Los_Angeles` |
-| `DAILY_TRACK_COUNT` | `.env` | Variable | 默认 20 |
-| `HISTORY_RETENTION_DAYS` | `.env` | Variable | 默认 7 |
-| `DEDUPE_DAYS` | `.env` | Variable | 默认 30 |
-| `LLM_TEMPERATURE` | `.env` | Variable | 默认 0.85。模型不支持时用 `none` 省略该字段 |
-| `ALLOW_INSTRUMENTAL` | `.env` | Variable | 默认 `false`，允许纯音乐时填 `true` |
-| `ENABLE_DAILY_SCHEDULE` | 无 | Variable | 完成验证后设成 `true`。默认关闭 |
+| GitHub PAT | | GitHub 头像 → Settings → Developer settings → Personal access tokens → Tokens (classic) | 建议留空。终端使用 `gh auth login`。仅当你自己的部署工具明确需要 classic PAT 时，再按需选 `repo` 和 `workflow`，有效期选 7 天，部署验证后从同一页面删除。无需创建 PAT 的仓库 Secret。 |
+| 仓库名 | | 公开模板 → Use this template → Create a new repository → Repository name | 建议用 `apple-music-daily-dj`，并选择 **Private**。 |
+| `APPLE_USER_TOKEN` | | 私有仓库 → 仓库 Secret → `APPLE_USER_TOKEN` | 仅当你的 Apple 接入模块使用此变量时必填。按模块的授权流程取得自己账号的 Music User Token，提交给 GitHub 时去掉两侧引号和空格。模板未预接此 Secret，见下文。 |
+| `TODAY_PLAYLIST_ID` | | 私有仓库 → 仓库 Secret → `TODAY_PLAYLIST_ID` | 必填。「AI 今日推荐」的 `p.` 开头的资料库歌单 ID。 |
+| `HISTORY_PLAYLIST_ID` | | 私有仓库 → 仓库 Secret → `HISTORY_PLAYLIST_ID` | 必填。「近7天日推」的另一个 `p.` 开头的资料库歌单 ID。 |
+| `LLM_API_KEY` | | 私有仓库 → 仓库 Secret → `LLM_API_KEY` | 必填。使用自己的 AI Studio 或其他兼容服务的 API Key。 |
+| `LLM_MODEL` | | 私有仓库 → 仓库 Secret → `LLM_MODEL` | 模板沿用 `gemini-4-helium`，留空即可使用此默认值。需要覆盖时，填写自己账号可用的模型 ID。 |
+| dry-run 通过后是否正式写入 | | 私有仓库 → 运行表单 → `dry_run` | 建议先保持勾选（`true`，不写入）。日志通过且已关闭自动入库后，另开一次运行并取消勾选（`false`，正式写入）。 |
+| 每日定时 | | 私有仓库 → 仓库 Variable → `ENABLE_DAILY_SCHEDULE` | 保持未设置，等正式验证通过后填 `true`。 |
 
-仓库根目录的 `state.json` 应从模板的空白值开始。运行后会记录选曲历史、画像、反馈和待恢复计划。即使以后清空文件，历史提交里仍可能有这些数据。请保持运行仓库私有，分享时只分享空白包。
+如果接入模块读取 `APPLE_USER_TOKEN`，在私有仓库的 [`.github/workflows/daily_dj.yml`](.github/workflows/daily_dj.yml) 中找到 `jobs.daily-dj.env`，在该 `env` 下追加这一行。其他必需的认证字段同样按模块实际读取的名称配置。只提交 Secret 引用。
 
-## 5. 验证真实部署
+```yaml
+APPLE_USER_TOKEN: ${{ secrets.APPLE_USER_TOKEN }}
+```
 
-1. 把自己实现或获准使用的 `daily_dj_adapter.py` 放在仓库根目录，按 [接入契约](APPLE-ADAPTER.md) 配置。只提交代码和依赖声明；密钥、私钥和个人信息留在 Secrets 或本地 `.env`。
-2. 打开私有仓库 **Actions → Apple Music Daily DJ → Run workflow**，保持 `dry_run` 勾选。日志应有候选和有效曲目数量，两份歌单及 Git 状态均应保持不变。只读试跑可能调用模型并消耗配额。
-3. 确认两个 ID 指向新建测试歌单后，取消 `dry_run` 勾选，保留 `force` 关闭。查看工作流依次完成同步、恢复、准备、推送计划、执行及推送最终状态。确认今日歌单有足量、顺序正确的新歌，Git 状态中的 `pending_update` 已清空。
-4. 下一个日历日再跑，用第一天的曲目验证历史归档。尝试星标、入库和「减少推荐」，复核后续的反馈统计与画像。刚开始还没有足够反馈，画像为空是正常的。当天再次手动运行默认跳过，不要勾选 `force` 来完成这项检查。
-5. 两天验证完成后再将 `ENABLE_DAILY_SCHEDULE` 设成 `true`。定时配置在 `.github/workflows/daily_dj.yml` 的 `on.schedule`，默认 `23 21 * * *`（UTC 21:23，东京次日 06:23，北京次日 05:23）。`APP_TIMEZONE` 决定业务日期，不会改变 GitHub cron。GitHub 调度可能迟到。
+若你另用受信任的代部署工具，并给过临时 GitHub PAT，确认私有仓库已建立、Secrets 已保存且测试通过后，就可以删除这个 PAT。日常工作流用 GitHub 自动提供的 `GITHUB_TOKEN` 提交状态。
 
-如果应用停在追加结果不确定的阶段，保留待恢复计划，核对两个歌单及 Actions 日志后再续跑。续跑会先只读确认，缺少曲目不代表之前的写入失败。不要为了消除报错手动删除 `pending_update` 或一边重新运行一边改歌单。
+### 其他可选设置
 
-## 6. 自定义和学习路径
-
-| 想修改什么 | 路径 | 功能 |
+| 设置 | GitHub 位置 | 默认行为 |
 | --- | --- | --- |
-| 策展规则与输出文案 | `daily_dj.py` → `build_system_prompt()` | 固定规则，包含选歌标准、语言要求和 JSON 结构。改提示时保持程序需要的字段 |
-| 每天提供给模型的输入 | `daily_dj.py` → `build_user_prompt()` | 拼入当天日期、区服、近期播放、反馈、入库、排重列表、画像与手填偏好 |
-| 某一档不足时的补选 | `daily_dj.py` → `build_top_up_addendum()` | 追加缺口和已入选信息 |
-| 想改候选的配比 | `daily_dj.py` → `allocate_categories()` | 代码默认 60/30/10；改代码时同步修改提示词说明 |
-| 画像文字与学习时机 | `daily_dj.py` → `build_taste_profile_prompts()`，`TASTE_PROFILE_FIRST_THRESHOLD` / `TASTE_PROFILE_DELTA_THRESHOLD` | 前 5 次真实反馈变化触发首次摘要，之后每累计 15 次触发更新。摘要存在 `state.json` 的 `taste_profile.summary` |
-| 模型、地区、计划时间 | `.env` 或 GitHub 设置；定时改 `.github/workflows/daily_dj.yml` | 区服决定查哪一个 Apple 曲库。相同歌曲在不同区服可能搜不到；程序按实际可用曲目校验 |
+| `APPLE_STOREFRONT` | 仓库 Secret | `jp`。按 Apple Music 账号所在区服调整。 |
+| `LLM_BASE_URL` | 仓库 Secret | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| `LISTENER_PREFERENCES` | 仓库 Secret | 留空。可写常听语种、喜欢的编曲和想避开的风格，最多 2,000 字符。 |
+| `APP_TIMEZONE` | 仓库 Variable | `Asia/Tokyo`。决定推荐日期和归档日期。 |
+| `DAILY_TRACK_COUNT` | 仓库 Variable | `20` |
+| `HISTORY_RETENTION_DAYS` | 仓库 Variable | `7` |
+| `DEDUPE_DAYS` | 仓库 Variable | `30` |
+| `LLM_TEMPERATURE` | 仓库 Variable | `0.85`。模型不支持时设 `none`。 |
+| `ALLOW_INSTRUMENTAL` | 仓库 Variable | `false`。希望允许纯音乐时设 `true`。 |
 
-固定提示词保存在源码中，每天由程序调用。变化的是拼入用户提示的事实和画像。星标、加入资料库和「减少推荐」会影响后续的选歌上下文，程序也会在模型之外做黑名单和去重校验。显式「减少推荐」优先。滑删推断可以被之后的星标或入库纠正，查询状态不明确时不会仅凭滑删推断负面反馈。
+本地运行可用 `python scripts/configure.py` 生成被 Git 忽略的 `.env`。它只填写非密钥设置，并保留已有文件。也可手动复制 [`.env.example`](.env.example)。本地文件与 GitHub 设置分别维护，修改 `.env` 不会同步到 Actions。
 
-可选的冷启动提示词。把整理结果填进 `LISTENER_PREFERENCES`，不要粘贴账号、密钥或歌单 ID。
+## 4. 先只读试跑，再开启定时
 
-> 请把我提供的音乐笔记整理成 5 句以内的选歌偏好，分别写喜欢的艺人或流派、常听语种、喜欢的编曲或氛围、希望探索的方向和明确想避开的内容。只写有依据的信息。缺项请留空，不要猜测。音乐笔记：[在这里填你愿意分享的信息]。
+1. 打开 **Actions → Apple Music Daily DJ → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。进运行日志检查主题、曲目和日区曲库校验数量。试跑会调用模型并可能消耗配额，歌单和 `state.json` 均保持不变。
+2. 检查两个 ID 指向测试歌单，并确认自动入库已关闭。另开一次运行，**取消勾选** `dry_run`，`force` 保持关闭。检查运行摘要、今日歌单的曲目顺序，以及默认分支上的 `state.json`。正常完成后 `pending_update` 应为空。
+3. 下一个业务日再正式运行一次，确认第一天的曲目进了「近7天日推」。同一业务日再次普通运行会跳过已完成的更新。只有确实要替换当天推荐时才启用 `force`。
+4. 验证通过后，将 `ENABLE_DAILY_SCHEDULE` 设为 `true`。默认调度为 UTC 21:23（东京次日 06:23，北京及香港次日 05:23），位置在 [`.github/workflows/daily_dj.yml`](.github/workflows/daily_dj.yml) 的 `on.schedule`。调度可能晚于设定时间。调整 `APP_TIMEZONE` 不会更改 cron。
 
-[开源致谢](ACKNOWLEDGEMENTS.md)
+如果正式运行停在追加结果不确定的阶段，保留 `pending_update` 和现有歌单，先看 Actions 日志再用正式模式续跑。工作流会从默认分支同步待恢复计划，并先只读核对。若 Apple 返回的歌单暂时缺曲，工作流不会据此盲目重发。核对期间请勿手动删歌或清空恢复计划。
+
+`state.json` 会保存推荐历史、反馈、品味和恢复信息。清空当前文件后，Git 历史里仍可能保留这些信息。请保持运行仓库私有，分享时使用空白模板。
+
+## 5. 离线体验与日常使用
+
+只想体验时，安装 Git 和 Python 3.12 后，按 [README 的命令](README.md#try-it-offline) 运行演示和测试。演示用两天的虚拟歌单与临时状态文件，无需账号，也不消耗 API 配额。输出 `PASS` 表示选歌、归档和画像流程跑通。
+
+正式使用后，星标和入库会为后续推荐提供正反馈。显式「减少推荐」优先，之后会过滤对应曲目。单独滑删属于可撤销的弱负反馈，之后星标或入库可纠正。状态查询不明确时，不会仅凭滑删屏蔽歌曲。
+
+| 想调整什么 | 项目路径或设置 |
+| --- | --- |
+| 选歌规则、语言和文案 | [`daily_dj.py`](daily_dj.py) 的 `build_system_prompt()` |
+| 听歌、反馈、排重和用户偏好上下文 | [`daily_dj.py`](daily_dj.py) 的 `build_user_prompt()` |
+| 选歌配比及补选 | [`daily_dj.py`](daily_dj.py) 的 `allocate_categories()` 和 `build_top_up_addendum()`，默认 60/30/10 |
+| 品味画像 | [`daily_dj.py`](daily_dj.py) 的 `build_taste_profile_prompts()`。首次门槛为 5 条反馈，之后每累计 15 次变化更新。 |
+| 模型、区服与日推时间 | 本指南第 3 节的 GitHub 设置和工作流中的 `on.schedule` |
+
+[Apple 接入契约](APPLE-ADAPTER.md) · [开源致谢](ACKNOWLEDGEMENTS.md)
