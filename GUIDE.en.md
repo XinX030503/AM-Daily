@@ -2,7 +2,11 @@
 
 English · [简体中文](GUIDE.zh-CN.md) · [Project home](README.md)
 
-This guide uses the Japanese Apple Music storefront. The template includes a web adapter, recommendations, playlist rotation, and recovery. Create a private repository and add four required secrets to start a trial run.
+**This guide uses Japan (`jp`), the template's default Apple Music storefront.** The project does not detect your account region automatically. Leave `APPLE_STOREFRONT` unset for Japan. For another region, go to **Settings → Secrets and variables → Actions → Secrets → New repository secret** in your private repository and create `APPLE_STOREFRONT` with the code for your Apple Music account region. This setting determines which catalog the project searches and uses to verify tracks.
+
+Common storefront codes include mainland China `cn`, Hong Kong `hk`, Taiwan `tw`, the United States `us`, and the United Kingdom `gb`.
+
+The template includes a web adapter, recommendations, playlist rotation, and recovery. Create a private repository and add four required secrets to start a trial run.
 
 **[Use this template · Create a private repository](https://github.com/XinX030503/apple-music-daily-dj-template/generate)**
 
@@ -73,7 +77,7 @@ The workflow already reads the four required secrets. The bundled adapter loads 
 
 | Setting | Where in GitHub | Default or meaning |
 | --- | --- | --- |
-| `APPLE_STOREFRONT` | Repository secret | `jp`. Choose the storefront of your Apple Music account. |
+| `APPLE_STOREFRONT` | Repository secret | Defaults to `jp` when unset. For other regions, enter your account's storefront code manually. See the examples at the start of this guide. |
 | `LLM_BASE_URL` | Repository secret | `https://generativelanguage.googleapis.com/v1beta/openai/` |
 | `LISTENER_PREFERENCES` | Repository secret | Unset. Add up to 2,000 characters about languages, arrangements, and styles you like or avoid. |
 | `APP_TIMEZONE` | Repository variable | `Asia/Tokyo`. Determines the date used for recommendations and archiving. |

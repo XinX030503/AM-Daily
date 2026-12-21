@@ -2,7 +2,11 @@
 
 简体中文 · [English](GUIDE.en.md) · [项目首页](README.zh-CN.md)
 
-本指南以日区 Apple Music 为例。模板自带 Apple Music 网页接入、选歌、双歌单轮转和恢复流程。创建私有仓库并填好四个必填 Secrets 后，即可从 GitHub Actions 开始试跑。
+**本指南默认以日区 Apple Music（`jp`）为例。** 项目不会自动识别账号地区。日区用户无需填写 `APPLE_STOREFRONT`。其他地区的用户请在自己的私有仓库中打开 **Settings → Secrets and variables → Actions → Secrets → New repository secret**，创建 `APPLE_STOREFRONT`，手动填入与 Apple Music 账号地区一致的代码。这个设置决定项目用哪个地区的曲库搜索和校验歌曲。
+
+常见地区代码包括中国大陆 `cn`、中国香港 `hk`、中国台湾 `tw`、美国 `us`、英国 `gb`。
+
+模板自带 Apple Music 网页接入、选歌、双歌单轮转和恢复流程。创建私有仓库并填好四个必填 Secrets 后，即可从 GitHub Actions 开始试跑。
 
 **[Use this template · 一键创建私有副本](https://github.com/XinX030503/apple-music-daily-dj-template/generate)**
 
@@ -75,7 +79,7 @@ git push -u origin HEAD
 
 | 设置 | GitHub 位置 | 默认行为 |
 | --- | --- | --- |
-| `APPLE_STOREFRONT` | 仓库 Secret | `jp`。按 Apple Music 账号所在区服调整。 |
+| `APPLE_STOREFRONT` | 仓库 Secret | 未设置时使用 `jp`。其他地区请手动填写账号地区代码，示例见指南开头。 |
 | `LLM_BASE_URL` | 仓库 Secret | `https://generativelanguage.googleapis.com/v1beta/openai/` |
 | `LISTENER_PREFERENCES` | 仓库 Secret | 留空。可写常听语种、喜欢的编曲和想避开的风格，最多 2,000 字符。 |
 | `APP_TIMEZONE` | 仓库 Variable | `Asia/Tokyo`。决定推荐日期和归档日期。 |
