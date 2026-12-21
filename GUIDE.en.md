@@ -2,6 +2,12 @@
 
 English · [简体中文](GUIDE.zh-CN.md) · [Project home](README.md)
 
+> **One-click deployment prompt**
+>
+> 1. Open the [English deployment prompt](DEPLOY-PROMPT.en.md) and copy the entire code block. Fill in any non-sensitive options you want to change, such as the repository name or storefront.
+> 2. Paste it into an AI assistant with terminal or browser tools, such as an agent powered by a DeepSeek or OpenAI model. Sign in to GitHub and enter credentials directly in your private repository's **Actions Secrets** when prompted. A chat-only model can guide you through the same steps.
+> 3. The default is to deploy and run a read-only check. To have the assistant perform the first live update after the check passes and let scheduled updates begin, confirm the two target playlists, turn off automatic library additions, and opt in to the live update in the prompt.
+
 **This guide uses Japan (`jp`), the template's default Apple Music storefront.** The project does not detect your account region automatically. Leave `APPLE_STOREFRONT` unset for Japan. For another region, go to **Settings → Secrets and variables → Actions → Secrets → New repository secret** in your private repository and create `APPLE_STOREFRONT` with the code for your Apple Music account region. This setting determines which catalog the project searches and uses to verify tracks.
 
 Common storefront codes include mainland China `cn`, Hong Kong `hk`, Taiwan `tw`, the United States `us`, and the United Kingdom `gb`.

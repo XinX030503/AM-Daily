@@ -2,6 +2,12 @@
 
 简体中文 · [English](GUIDE.en.md) · [项目首页](README.zh-CN.md)
 
+> **一键部署提示词**
+>
+> 1. 打开[中文版部署提示词](DEPLOY-PROMPT.zh-CN.md)，复制代码块内的整段内容，按需填写仓库名、地区等非敏感选项。
+> 2. 把提示词发给有终端或浏览器操作权限的 AI 助手，例如使用 DeepSeek 或 OpenAI 模型的代理。在 GitHub 完成登录，并按提示直接在私有仓库的 **Actions Secrets** 输入密钥。普通聊天模型可以逐步指导你操作。
+> 3. 默认完成部署和只读试跑。想让助手在试跑通过后正式写入并开启定时，先确认两个目标歌单并关闭自动入库，再在提示词里选择正式写入。
+
 **本指南默认以日区 Apple Music（`jp`）为例。** 项目不会自动识别账号地区。日区用户无需填写 `APPLE_STOREFRONT`。其他地区的用户请在自己的私有仓库中打开 **Settings → Secrets and variables → Actions → Secrets → New repository secret**，创建 `APPLE_STOREFRONT`，手动填入与 Apple Music 账号地区一致的代码。这个设置决定项目用哪个地区的曲库搜索和校验歌曲。
 
 常见地区代码包括中国大陆 `cn`、中国香港 `hk`、中国台湾 `tw`、美国 `us`、英国 `gb`。
