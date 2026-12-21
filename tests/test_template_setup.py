@@ -1,17 +1,18 @@
 """Tests for deployment behavior added to the credential-free template."""
 
-from contextlib import nullcontext
 import io
 import os
-from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
+from contextlib import nullcontext
+from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
+
+from test_daily_dj import FakeApple, FakeLLM, base_env, llm_payload, make_config
 
 import daily_dj as dj
 from scripts import configure
-from test_daily_dj import FakeApple, FakeLLM, base_env, llm_payload, make_config
 
 
 class TemplateTests(unittest.TestCase):
@@ -37,9 +38,11 @@ class TemplateTests(unittest.TestCase):
         fake.storefront = "us"
         factory = mock.Mock(return_value=nullcontext(fake))
         module = SimpleNamespace(create_adapter=factory)
-        with mock.patch.object(dj.importlib, "import_module", return_value=module):
-            with dj.load_apple_adapter("us") as adapter:
-                self.assertIs(adapter, fake)
+        with (
+            mock.patch.object(dj.importlib, "import_module", return_value=module),
+            dj.load_apple_adapter("us") as adapter,
+        ):
+            self.assertIs(adapter, fake)
         factory.assert_called_once_with(storefront="us")
 
     def test_ids_are_distinct_library_playlist_ids(self):
@@ -87,6 +90,7 @@ class TemplateTests(unittest.TestCase):
             self.assertIn("TODAY_PLAYLIST_ID=p.today\n", data)
             self.assertIn("HISTORY_PLAYLIST_ID=p.archive\n", data)
             self.assertIn("LLM_API_KEY=\n", data)
+            self.assertIn("APPLE_USER_TOKEN=\n", data)
             self.assertIn("APPLE_STOREFRONT=us\n", data)
             self.assertEqual(configure.main(), 1)
             self.assertEqual(path.read_text(encoding="utf-8"), data)
@@ -101,3 +105,47 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("--apply --persist-remote", workflow)
         self.assertIn("--recover --persist-remote", workflow)
         self.assertIn("secrets.LISTENER_PREFERENCES", workflow)
+        self.assertIn("APPLE_USER_TOKEN: ${{ secrets.APPLE_USER_TOKEN }}", workflow)
+
+    def test_cli_dry_run_checks_both_configured_playlist_ids_before_selection(self):
+        fake = FakeApple()
+        with (
+            mock.patch.dict(
+                os.environ,
+                base_env(TODAY_PLAYLIST_ID="p.today", HISTORY_PLAYLIST_ID="p.history"),
+                clear=True,
+            ),
+            mock.patch.object(dj, "load_dotenv"),
+            mock.patch.object(dj, "load_apple_adapter", return_value=nullcontext(fake)),
+            mock.patch.object(dj, "LLMClient"),
+            mock.patch.object(dj, "run_pipeline", return_value=0) as pipeline,
+            mock.patch.object(
+                fake, "get_library_playlist_tracks", return_value=[]
+            ) as read,
+        ):
+            self.assertEqual(dj.main(["--dry-run"]), 0)
+        self.assertEqual(
+            read.call_args_list, [mock.call("p.today"), mock.call("p.history")]
+        )
+        self.assertTrue(pipeline.call_args.args[0].dry_run)
+
+    def test_cli_dry_run_with_unreadable_playlist_does_not_call_pipeline(self):
+        fake = FakeApple()
+        with (
+            mock.patch.dict(
+                os.environ,
+                base_env(TODAY_PLAYLIST_ID="p.today", HISTORY_PLAYLIST_ID="p.invalid"),
+                clear=True,
+            ),
+            mock.patch.object(dj, "load_dotenv"),
+            mock.patch.object(dj, "load_apple_adapter", return_value=nullcontext(fake)),
+            mock.patch.object(dj, "LLMClient"),
+            mock.patch.object(dj, "run_pipeline") as pipeline,
+            mock.patch.object(
+                fake,
+                "get_library_playlist_tracks",
+                side_effect=[[], dj.AppleMusicError("HTTP 404")],
+            ),
+        ):
+            self.assertEqual(dj.main(["--dry-run"]), 1)
+        pipeline.assert_not_called()

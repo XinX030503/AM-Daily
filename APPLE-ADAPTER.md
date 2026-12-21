@@ -1,14 +1,14 @@
-# Apple adapter contract
+# Apple Music adapter
 
-To use real playlists, supply a trusted, independently authorized `daily_dj_adapter.py` at the repository root. Add any adapter dependencies to `requirements.txt`. The loader calls `create_adapter(*, storefront: str)` and expects a context manager whose entered object implements `AppleAdapter` in `daily_dj.py`. Import the shared data classes and exceptions from `daily_dj`. The factory and context manager must never mutate playlists by themselves. There is no MusicKit SDK dependency.
+[`daily_dj_adapter.py`](daily_dj_adapter.py) connects the pipeline to Apple Music with your own web session. On GitHub Actions, add `APPLE_USER_TOKEN`, `TODAY_PLAYLIST_ID`, `HISTORY_PLAYLIST_ID` and `LLM_API_KEY` to your private repository's Actions Secrets. For local use, put the values in the ignored `.env`. Follow the [deployment guide](GUIDE.zh-CN.md) to find the session token and both library playlist IDs.
 
-## Authorization and playlist IDs
+The adapter discovers the developer token from Apple Music's public web assets and keeps it in memory for the process. It sends the user token only to the Apple Music API host and does not follow redirects on requests that carry credentials. It does not print tokens, HTTP response bodies, or request headers. If the web API returns 401, update `APPLE_USER_TOKEN` from your own signed-in browser and run a dry-run again.
 
-Authenticate your own subscribed Apple Music account using an authorized integration. Keep the credentials in your ignored `.env` and in private GitHub Actions Secrets. The adapter owns credential names and must not print them. If you need secrets in Actions, map each exact name in the job-level `env` of `.github/workflows/daily_dj.yml`.
+Use your own subscribed account and two separate personal library playlists. The web endpoints used for removing tracks and updating descriptions can change independently of the [official Apple Music API](https://developer.apple.com/documentation/applemusicapi). Test on empty playlists before enabling the schedule. A dry-run can verify account access, playlist IDs and catalog lookup. It makes no write requests.
 
-Create two **separate personal library playlists** in Apple Music, for example “Daily DJ” and “Daily DJ Archive”. List your library playlists with the authorized integration. The official Apple Music API documents [Get All Library Playlists](https://developer.apple.com/documentation/applemusicapi/get-all-library-playlists). Match each playlist by name and copy the corresponding resource `id` starting with `p.`. A public share URL or a `pl.u-` ID is unsuitable. Renaming a playlist normally leaves its ID intact. Recreating it requires a fresh lookup. Confirm that the adapter can read both playlists on the intended account before attempting a live run.
+## Custom integration
 
-The official API documents reading library playlists and [adding tracks](https://developer.apple.com/documentation/applemusicapi/add-tracks-to-a-library-playlist). Verify which operations your integration is actually authorized to perform. Rotation requires all the operations below, including removal and updating the description. A connector supporting only reads or appends cannot provide full private-edition parity. The package does not provide authorization, collect browser tokens, or offer an out-of-the-box path to live rotation.
+If you prefer a different authorized integration, replace `daily_dj_adapter.py` with a compatible module and add its dependencies to `requirements.txt`. The loader calls `create_adapter(*, storefront: str)` and expects a context manager whose entered object implements `AppleAdapter` in `daily_dj.py`. Import the shared data classes and exceptions from `daily_dj`. The factory and context manager must never mutate playlists by themselves. Map any new credential names to your private repository's Actions Secrets in the job-level `env`.
 
 ## Required behavior
 

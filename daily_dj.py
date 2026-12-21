@@ -397,9 +397,9 @@ def load_config(
 
     for value in (today_playlist_id, history_playlist_id):
         if value and not re.fullmatch(r"p\.[A-Za-z0-9._-]+", value):
-            raise ConfigError("??? Apple Music ????? ID?p. ???")
+            raise ConfigError("Apple Music 资料库歌单 ID 必须以 p. 开头")
     if today_playlist_id and today_playlist_id == history_playlist_id:
-        raise ConfigError("???????????????????")
+        raise ConfigError("今日推荐和近7天日推必须使用不同的资料库歌单")
 
     llm_base_url = _env_value(env, "LLM_BASE_URL", DEFAULT_LLM_BASE_URL).rstrip("/")
     parsed = urlparse(llm_base_url)
@@ -1201,19 +1201,18 @@ class AppleAdapter(Protocol):
 
 
 def load_apple_adapter(storefront: str):
-    """Load a trusted module supplied by the deployer."""
+    """Load the bundled Apple Music adapter or a compatible replacement."""
     try:
         module = importlib.import_module("daily_dj_adapter")
     except ModuleNotFoundError as exc:
         if exc.name != "daily_dj_adapter":
             raise
         raise ConfigError(
-            "?? Apple ???? daily_dj_adapter.py????? APPLE-ADAPTER.md?"
-            "????? python scripts/demo.py ???????"
+            "缺少 daily_dj_adapter.py。请从模板恢复 Apple Music 接入文件，或运行离线演示。"
         ) from exc
     factory = getattr(module, "create_adapter", None)
     if not callable(factory):
-        raise ConfigError("daily_dj_adapter.py ???? create_adapter(*, storefront)")
+        raise ConfigError("daily_dj_adapter.py 必须提供 create_adapter(*, storefront)")
     return factory(storefront=storefront)
 
 
@@ -6144,6 +6143,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             ) as llm,
         ):
             if args.dry_run:
+                for name, playlist_id in (
+                    ("今日推荐", config.today_playlist_id),
+                    ("近7天日推", config.history_playlist_id),
+                ):
+                    if playlist_id:
+                        try:
+                            tracks = apple.get_library_playlist_tracks(playlist_id)
+                        except AppleMusicError as exc:
+                            raise AppleMusicError(f"「{name}」只读检查失败：{exc}") from None
+                        logger.info("「%s」只读检查通过（%s 首）", name, len(tracks))
                 return run_pipeline(config, apple, llm)
             if args.recover:
                 return recover_pending_update(

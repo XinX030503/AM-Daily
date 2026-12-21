@@ -1,15 +1,16 @@
 """Run two synthetic recommendations, rotation, and a feedback update offline."""
 
-from datetime import date
-from pathlib import Path
 import sys
 import tempfile
+from datetime import date
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
-import daily_dj as dj
 from test_daily_dj import FakeApple, FakeLLM, catalog_song, llm_payload, make_config
+
+import daily_dj as dj
 
 
 def main() -> int:

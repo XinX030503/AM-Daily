@@ -1,9 +1,8 @@
 """Create a local .env without entering, reading, or uploading credentials."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -73,7 +72,7 @@ def main() -> int:
         print(".env already exists. No changes were made.")
         return 1
     print(
-        "Created ignored .env. Fill LLM_API_KEY and your own adapter settings privately."
+        "Created ignored .env. Fill APPLE_USER_TOKEN and LLM_API_KEY privately."
     )
     return 0
 

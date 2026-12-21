@@ -37,12 +37,12 @@ jobs:
       # 仅用于本次 runner 的运行摘要，不是恢复记录；恢复记录保存在 state.json 的 pending_update 中
       DAILY_DJ_SUMMARY_FILE: /tmp/daily_dj_summary.json
       # ===== 必填 Secrets =====
-      # Apple authorization is injected here by the deployer. See APPLE-ADAPTER.md.
-      LISTENER_PREFERENCES: ${{ secrets.LISTENER_PREFERENCES }}
+      APPLE_USER_TOKEN: ${{ secrets.APPLE_USER_TOKEN }}
       TODAY_PLAYLIST_ID: ${{ secrets.TODAY_PLAYLIST_ID }}
       HISTORY_PLAYLIST_ID: ${{ secrets.HISTORY_PLAYLIST_ID }}
       LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
       # ===== 可选 Secrets（留空则使用默认值：Google AI Studio 免费层级 / 日本区）=====
+      LISTENER_PREFERENCES: ${{ secrets.LISTENER_PREFERENCES }}
       APPLE_STOREFRONT: ${{ secrets.APPLE_STOREFRONT || 'jp' }}
       LLM_BASE_URL: ${{ secrets.LLM_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/' }}
       LLM_MODEL: ${{ secrets.LLM_MODEL || 'gemini-4-helium' }}
