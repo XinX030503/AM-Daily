@@ -27,7 +27,8 @@ import time
 import unicodedata
 import uuid
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 from difflib import SequenceMatcher
@@ -58,6 +59,7 @@ DEFAULT_APP_TIMEZONE = "Asia/Tokyo"
 CANDIDATE_BUFFER = 10
 SEARCH_INTERVAL_SECONDS = 0.25
 LLM_MAX_RETRIES = 3
+LLM_FAILOVER_MAX_RETRIES = 1
 LLM_MAX_RETRY_AFTER = 30.0
 MAX_PROMPT_HISTORY_ITEMS = 60
 
@@ -289,12 +291,20 @@ def configure_logging(level: int = logging.INFO) -> None:
 
 
 @dataclass(frozen=True)
+class LLMEndpoint:
+    base_url: str
+    api_key: str = field(repr=False)
+    model: str
+    temperature: float | None
+
+
+@dataclass(frozen=True)
 class Config:
     apple_storefront: str
     today_playlist_id: str
     history_playlist_id: str
     llm_base_url: str
-    llm_api_key: str
+    llm_api_key: str = field(repr=False)
     llm_model: str
     daily_track_count: int = DEFAULT_DAILY_TRACK_COUNT
     history_retention_days: int = DEFAULT_HISTORY_RETENTION_DAYS
@@ -306,6 +316,7 @@ class Config:
     force: bool = False
     state_path: Path = STATE_FILE
     listener_preferences: str = ""
+    llm_fallback: LLMEndpoint | None = None
 
 
 def _env_value(env: Mapping[str, str], name: str, default: str = "") -> str:
@@ -340,23 +351,60 @@ def _env_bool(env: Mapping[str, str], name: str, default: bool = False) -> bool:
     raise ConfigError(f"环境变量 {name} 必须是 true/false")
 
 
-def _parse_temperature(env: Mapping[str, str]) -> float | None:
-    """未设置 -> 0.85；显式设为空字符串或 none -> 不传 temperature。"""
-    if "LLM_TEMPERATURE" not in env:
-        return DEFAULT_LLM_TEMPERATURE
-    raw = env.get("LLM_TEMPERATURE")
+def _parse_temperature(
+    env: Mapping[str, str],
+    name: str = "LLM_TEMPERATURE",
+    default: float | None = DEFAULT_LLM_TEMPERATURE,
+) -> float | None:
+    """未设置时使用给定默认值。空字符串或 none 表示不传 temperature。"""
+    if name not in env:
+        return default
+    raw = env.get(name)
     stripped = "" if raw is None else str(raw).strip()
     if stripped == "" or stripped.lower() == "none":
         return None
     try:
         value = float(stripped)
     except ValueError:
-        raise ConfigError("环境变量 LLM_TEMPERATURE 必须是数字、none 或留空") from None
+        raise ConfigError(f"环境变量 {name} 必须是数字、none 或留空") from None
     if not math.isfinite(value) or not 0.0 <= value <= 2.0:
         raise ConfigError(
-            "环境变量 LLM_TEMPERATURE 需在 0~2 之间，设为 none 可关闭该参数"
+            f"环境变量 {name} 需在 0~2 之间，设为 none 可关闭该参数"
         )
     return value
+
+
+def _load_llm_fallback(env: Mapping[str, str]) -> LLMEndpoint | None:
+    names = ("LLM_FALLBACK_BASE_URL", "LLM_FALLBACK_API_KEY", "LLM_FALLBACK_MODEL")
+    values = {name: _env_value(env, name) for name in names}
+    if not any(values.values()) and not _env_value(env, "LLM_FALLBACK_TEMPERATURE"):
+        return None
+    missing = [name for name, value in values.items() if not value]
+    if missing:
+        raise ConfigError("备用大模型配置不完整，缺少：" + "、".join(missing))
+    base_url = values[names[0]].rstrip("/")
+    try:
+        parsed = urlparse(base_url)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError
+        _ = parsed.port
+    except ValueError:
+        raise ConfigError(
+            "LLM_FALLBACK_BASE_URL 必须是有效的 HTTP(S) 地址，且不包含凭据、查询参数或片段"
+        ) from None
+    return LLMEndpoint(
+        base_url=base_url,
+        api_key=values[names[1]],
+        model=values[names[2]],
+        temperature=_parse_temperature(env, "LLM_FALLBACK_TEMPERATURE", None),
+    )
 
 
 def load_config(
@@ -435,6 +483,7 @@ def load_config(
         force=force,
         state_path=STATE_FILE,
         listener_preferences=_env_value(env, "LISTENER_PREFERENCES")[:2000],
+        llm_fallback=_load_llm_fallback(env),
     )
 
 
@@ -782,6 +831,8 @@ class PlanApplyResult:
 
 def register_config_secrets(config: Config) -> None:
     register_secret(config.llm_api_key)
+    if config.llm_fallback:
+        register_secret(config.llm_fallback.api_key)
     register_secret(config.today_playlist_id)
     register_secret(config.history_playlist_id)
 
@@ -1319,6 +1370,15 @@ def _extract_provider_error(resp: httpx.Response) -> str:
     return detail[:300]
 
 
+class LLMBackend(Protocol):
+    def chat_json(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        validator: Callable[[dict[str, Any]], T],
+    ) -> T: ...
+
+
 class LLMClient:
     def __init__(
         self,
@@ -1330,6 +1390,7 @@ class LLMClient:
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         max_retries: int = LLM_MAX_RETRIES,
+        env_prefix: str = "LLM",
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.url = chat_completions_url(base_url)
@@ -1338,6 +1399,7 @@ class LLMClient:
         self._api_key = api_key
         self._sleep = sleep
         self._max_retries = max(0, int(max_retries))
+        self._env_prefix = env_prefix
         register_secret(api_key)
         self._http = httpx.Client(
             # 推理模型/长 JSON 输出可能较慢（实测 Gemini 4 生成 30 首候选可达 3 分钟），
@@ -1451,17 +1513,18 @@ class LLMClient:
                 suffix = f"：{detail}" if detail else ""
                 if status in {401, 403}:
                     raise LLMError(
-                        f"大模型接口鉴权失败（HTTP {status}），请检查 LLM_API_KEY 是否正确、"
+                        f"大模型接口鉴权失败（HTTP {status}），请检查 {self._env_prefix}_API_KEY 是否正确、"
                         f"是否有权访问模型 {self.model}{suffix}"
                     )
                 if status == 404:
                     raise LLMError(
-                        f"大模型接口地址或模型不存在（HTTP 404），请检查 LLM_BASE_URL、"
-                        f"LLM_MODEL 是否正确{suffix}"
+                        f"大模型接口地址或模型不存在（HTTP 404），请检查 "
+                        f"{self._env_prefix}_BASE_URL、{self._env_prefix}_MODEL 是否正确{suffix}"
                     )
                 if status == 400 and "temperature" in detail.lower():
                     raise LLMError(
-                        "大模型拒绝了 temperature 参数（HTTP 400），请将 LLM_TEMPERATURE 设为 none 后重试"
+                        f"大模型拒绝了 temperature 参数（HTTP 400），"
+                        f"请将 {self._env_prefix}_TEMPERATURE 设为 none 后重试"
                         f"{suffix}"
                     )
                 raise LLMError(f"大模型请求被拒绝（HTTP {status}）{suffix}")
@@ -1511,6 +1574,69 @@ class LLMClient:
         raise LLMError(  # pragma: no cover - 循环内必然 return 或 raise
             f"大模型调用失败：{last_validation_error or '重试次数已用尽'}"
         )
+
+
+class FailoverLLMClient:
+    """主接口失败时使用备用接口。切换成功后，本次进程内继续使用备用接口。"""
+
+    def __init__(self, primary: LLMBackend, fallback: LLMBackend) -> None:
+        self._primary = primary
+        self._fallback = fallback
+        self._using_fallback = False
+
+    def chat_json(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        validator: Callable[[dict[str, Any]], T],
+    ) -> T:
+        if self._using_fallback:
+            return self._fallback.chat_json(system_prompt, user_prompt, validator)
+        try:
+            return self._primary.chat_json(system_prompt, user_prompt, validator)
+        except LLMError as primary_error:
+            primary_reason = redact(str(primary_error))
+            logger.warning("主大模型调用失败，切换到备用接口：%s", primary_reason)
+        try:
+            result = self._fallback.chat_json(system_prompt, user_prompt, validator)
+        except LLMError as fallback_error:
+            raise LLMError(
+                f"主备用大模型均调用失败。主接口：{primary_reason}。"
+                f"备用接口：{redact(str(fallback_error))}"
+            ) from None
+        self._using_fallback = True
+        logger.info("备用大模型调用成功，本次运行后续模型请求继续使用备用接口")
+        return result
+
+
+@contextmanager
+def open_llm_client(config: Config) -> Iterator[LLMBackend]:
+    with ExitStack() as stack:
+        endpoint = config.llm_fallback
+        retries = LLM_FAILOVER_MAX_RETRIES if endpoint else LLM_MAX_RETRIES
+        primary = stack.enter_context(
+            LLMClient(
+                base_url=config.llm_base_url,
+                api_key=config.llm_api_key,
+                model=config.llm_model,
+                temperature=config.llm_temperature,
+                max_retries=retries,
+            )
+        )
+        if endpoint is None:
+            yield primary
+            return
+        fallback = stack.enter_context(
+            LLMClient(
+                base_url=endpoint.base_url,
+                api_key=endpoint.api_key,
+                model=endpoint.model,
+                temperature=endpoint.temperature,
+                max_retries=retries,
+                env_prefix="LLM_FALLBACK",
+            )
+        )
+        yield FailoverLLMClient(primary, fallback)
 
 
 # ---------------------------------------------------------------------------
@@ -1810,7 +1936,7 @@ def validate_recommendations_payload(
 
 
 def generate_recommendations(
-    llm: LLMClient,
+    llm: LLMBackend,
     *,
     config: Config,
     today: date,
@@ -1842,7 +1968,7 @@ def generate_recommendations(
         listener_preferences=config.listener_preferences,
     )
     logger.info(
-        "请求大模型选歌：模型 %s，候选 %s 首（目标 %s + 缓冲 %s）",
+        "请求大模型选歌：配置的主模型 %s，候选 %s 首（目标 %s + 缓冲 %s）",
         config.llm_model,
         candidate_count,
         config.daily_track_count,
@@ -1890,7 +2016,7 @@ def build_top_up_addendum(
 
 
 def generate_top_up_candidates(
-    llm: LLMClient,
+    llm: LLMBackend,
     *,
     config: Config,
     prompt_args: Mapping[str, Any],
@@ -3640,7 +3766,7 @@ def validate_taste_profile_payload(payload: Any) -> str:
 
 
 def maybe_update_taste_profile(
-    llm: LLMClient,
+    llm: LLMBackend,
     state: dict[str, Any],
     *,
     today: date,
@@ -5109,7 +5235,7 @@ def _print_dry_run(
 def _analyze_selection(
     config: Config,
     apple: AppleAdapter,
-    llm: LLMClient,
+    llm: LLMBackend,
     state: dict[str, Any],
     *,
     run_date: date,
@@ -5300,7 +5426,7 @@ def _prepare_summary_base(
 def run_dry_pipeline(
     config: Config,
     apple: AppleAdapter,
-    llm: LLMClient,
+    llm: LLMBackend,
     *,
     today: date | None = None,
     sleep: Callable[[float], None] = time.sleep,
@@ -5374,7 +5500,7 @@ def _persist_ambiguity_marker_if_needed(
 def prepare_update(
     config: Config,
     apple: AppleAdapter,
-    llm: LLMClient,
+    llm: LLMBackend,
     *,
     today: date | None = None,
     sleep: Callable[[float], None] = time.sleep,
@@ -6063,7 +6189,7 @@ def sync_state_from_remote(
 def run_pipeline(
     config: Config,
     apple: AppleAdapter,
-    llm: LLMClient,
+    llm: LLMBackend,
     *,
     today: date | None = None,
     sleep: Callable[[float], None] = time.sleep,
@@ -6162,12 +6288,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         register_config_secrets(config)
         with (
             load_apple_adapter(config.apple_storefront) as apple,
-            LLMClient(
-                base_url=config.llm_base_url,
-                api_key=config.llm_api_key,
-                model=config.llm_model,
-                temperature=config.llm_temperature,
-            ) as llm,
+            open_llm_client(config) as llm,
         ):
             if args.dry_run:
                 for name, playlist_id in (

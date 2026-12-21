@@ -19,6 +19,7 @@
 - 日推模型 = 留空沿用模板的默认值。
 我也可以指定自己的服务商、模型 ID 和 OpenAI 兼容 API 基础地址。
 这是 Actions 每天调用的模型，可以和当前帮我部署的模型不同。
+- 备用日推模型 = 留空表示关闭。若我指定备用供应商与模型，请指导我在私有仓库的 Secrets 中填写 LLM_FALLBACK_BASE_URL、LLM_FALLBACK_MODEL 和 LLM_FALLBACK_API_KEY。主备用可使用不同供应商，均需支持 OpenAI 兼容的 Chat Completions 和 JSON 输出。凭据按下面的方式保护。
 - 首次运行 = 只读试跑。若我将本项改成「正式写入，我已确认两个目标歌单并关闭自动入库」，则授权在只读试跑通过后执行一次正式写入。其他情况下到只读试跑为止。
 
 1. 确认部署目标。模板地址是 https://github.com/XinX030503/AM-Daily

@@ -20,6 +20,10 @@ My deployment choices
 - Recommendation model = leave blank to use the template's default. I can specify a provider, model ID,
   and OpenAI-compatible API base URL. This is the model Actions will call every day. It can differ from
   the assistant I use to deploy the project.
+- Backup recommendation model = leave blank to disable. If I provide a backup provider and model, guide
+  me through setting LLM_FALLBACK_BASE_URL, LLM_FALLBACK_MODEL, and LLM_FALLBACK_API_KEY as private
+  repository secrets. The backup may be from a different provider. Both models must support
+  OpenAI-compatible Chat Completions with JSON output. Apply the same credential handling as below.
 - First run = read-only dry-run. If I change this line to “Live write. I have checked both target
   playlists and turned off automatic library additions,” I authorize one live run after a successful
   dry-run. Otherwise, stop after the dry-run.

@@ -97,6 +97,22 @@ git push -u origin HEAD
 
 本地运行可用 `python scripts/configure.py` 生成被 Git 忽略的 `.env`。它只填写非密钥设置，并保留已有文件。也可手动复制 [`.env.example`](.env.example)。本地文件与 GitHub 设置分别维护，修改 `.env` 不会同步到 Actions。
 
+### 配置备用模型接口
+
+主接口继续使用 `LLM_BASE_URL`、`LLM_API_KEY` 和 `LLM_MODEL`。主、备用可使用不同供应商。两边都需要支持 OpenAI 兼容的 Chat Completions 和 `json_object` 响应格式。
+
+在私有仓库的 **Settings → Secrets and variables → Actions → Secrets** 中填齐以下三项。
+
+| Secret | 填写内容 |
+| --- | --- |
+| `LLM_FALLBACK_BASE_URL` | 备用供应商的 API 基础地址，省去末尾的 `/chat/completions` |
+| `LLM_FALLBACK_API_KEY` | 备用供应商的 API Key |
+| `LLM_FALLBACK_MODEL` | 备用供应商支持的模型 ID |
+
+三项都留空即可继续只用主接口。备用接口默认省略 `temperature`，也可以在 **Variables** 中用 `LLM_FALLBACK_TEMPERATURE` 单独设置。本地运行则在 `.env` 填同名选项。
+
+配置备用后，遇到 429、503 等临时错误时，每个接口最多重试一次。主接口最终失败时会自动切换，备用成功后本次运行继续用它，下次运行重新从主接口开始。请选用你信任的备用供应商，因为切换时它也会收到推荐所需的听歌记录和反馈，调用可能产生费用。两边都失败时，选歌会报错，未生成有效计划的推荐不会写入歌单。
+
 ## 4. 新用户首次部署验证
 
 1. **只读试跑。** 打开私有仓库的 **Actions → AM-Daily → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。运行结束后，展开 **Run AM-Daily (dry-run)** 日志。确认两张歌单都显示「只读检查通过」，有效曲目数达到目标（默认 20 首）。试跑可能消耗模型配额，歌单和 `state.json` 都不会改动，也不会启用定时。
@@ -119,7 +135,7 @@ git push -u origin HEAD
 ### 手动更改歌单生成提示词
 
 1. 在自己的私有仓库打开 **Code → 根目录 → [`daily_dj.py`](daily_dj.py)**，点击铅笔图标进入编辑。
-2. 搜索 [`build_system_prompt()`](daily_dj.py#L1536) 修改选歌规则、语言要求和主题文案。想改每天送给模型的内容，例如最近播放、反馈或排重列表，则编辑 [`build_user_prompt()`](daily_dj.py#L1637)。保留程序需要的 JSON 字段 `theme`、`intro`、`recommendations`。
+2. 搜索 [`build_system_prompt()`](daily_dj.py#L1662) 修改选歌规则、语言要求和主题文案。想改每天送给模型的内容，例如最近播放、反馈或排重列表，则编辑 [`build_user_prompt()`](daily_dj.py#L1763)。保留程序需要的 JSON 字段 `theme`、`intro`、`recommendations`。
 3. 把改动提交或合并到默认分支，再到 **Actions → AM-Daily → Run workflow**，保持 `dry_run` 勾选，检查推荐结果和有效曲目数。
 
 如果只想加一句偏好，例如「最近想多听女声 City Pop，少推现场版」，可直接到 **Settings → Secrets and variables → Actions → Secrets** 新增或更新 `LISTENER_PREFERENCES`，无需编辑代码。

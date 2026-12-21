@@ -95,6 +95,22 @@ The workflow already reads the four required secrets. The bundled adapter loads 
 
 For local use, run `python scripts/configure.py` to create an ignored `.env` with non-secret values or copy [`.env.example`](.env.example). The helper preserves an existing `.env`. Local settings do not sync to Actions.
 
+### Configure a backup model API
+
+The primary API still uses `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL`. The primary and backup can use different providers. Both providers need to support OpenAI-compatible Chat Completions and the `json_object` response format.
+
+Add all three entries under **Settings → Secrets and variables → Actions → Secrets** in your private repository.
+
+| Secret | Value |
+| --- | --- |
+| `LLM_FALLBACK_BASE_URL` | Backup provider's base API URL, without the trailing `/chat/completions` |
+| `LLM_FALLBACK_API_KEY` | Backup provider's API key |
+| `LLM_FALLBACK_MODEL` | Model ID supported by the backup provider |
+
+Leave all three unset to use only the primary API. Backup requests omit `temperature` by default. Set `LLM_FALLBACK_TEMPERATURE` under **Variables** to specify it. For local runs, use the same names in `.env`.
+
+With a backup configured, each API retries temporary errors such as 429 and 503 at most once. If the primary call fails, the project tries the backup. Once the backup succeeds, it handles the rest of that run. The next run starts with the primary. Choose a backup provider you trust. It receives the listening history and feedback needed for recommendations when used, and may charge for the call. If both fail during track selection, the run reports an error and does not write a new recommendation without a valid update plan.
+
 ## 4. Verify your first deployment
 
 1. **Start with a dry-run.** Open **Actions → AM-Daily → Run workflow** on the default branch. Keep `dry_run` checked and `force` unchecked. In **Run AM-Daily (dry-run)**, confirm that both playlists passed their read-only checks and the run reached the target track count (20 by default). A dry-run can consume model quota. It leaves the playlists and `state.json` unchanged and does not enable scheduled updates.
@@ -117,7 +133,7 @@ Favoriting or adding a song to your library provides positive feedback. An expli
 ### Edit the playlist prompt
 
 1. In your private repository, open **Code** and select [`daily_dj.py`](daily_dj.py) at the repository root. Click the pencil icon to edit it.
-2. Find [`build_system_prompt()`](daily_dj.py#L1536) to change selection rules, language requirements, and playlist copy. Edit [`build_user_prompt()`](daily_dj.py#L1637) to change the daily listening history, feedback, and exclusions sent to the model. Keep the expected JSON fields `theme`, `intro`, and `recommendations`.
+2. Find [`build_system_prompt()`](daily_dj.py#L1662) to change selection rules, language requirements, and playlist copy. Edit [`build_user_prompt()`](daily_dj.py#L1763) to change the daily listening history, feedback, and exclusions sent to the model. Keep the expected JSON fields `theme`, `intro`, and `recommendations`.
 3. Commit or merge the change to the default branch. Open **Actions → AM-Daily → Run workflow**, leave `dry_run` checked, and review the picks and track count.
 
 For a simple preference such as “more City Pop with female vocals and fewer live versions,” add or update the `LISTENER_PREFERENCES` secret under **Settings → Secrets and variables → Actions → Secrets**. No code changes are needed.

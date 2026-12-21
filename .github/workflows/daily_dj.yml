@@ -46,11 +46,15 @@ jobs:
       APPLE_STOREFRONT: ${{ secrets.APPLE_STOREFRONT || 'jp' }}
       LLM_BASE_URL: ${{ secrets.LLM_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/' }}
       LLM_MODEL: ${{ secrets.LLM_MODEL || 'gemini-4-helium' }}
+      LLM_FALLBACK_BASE_URL: ${{ secrets.LLM_FALLBACK_BASE_URL }}
+      LLM_FALLBACK_API_KEY: ${{ secrets.LLM_FALLBACK_API_KEY }}
+      LLM_FALLBACK_MODEL: ${{ secrets.LLM_FALLBACK_MODEL }}
       # ===== 可选 Repository Variables（Settings → Secrets and variables → Actions → Variables）=====
       DAILY_TRACK_COUNT: ${{ vars.DAILY_TRACK_COUNT || '20' }}
       HISTORY_RETENTION_DAYS: ${{ vars.HISTORY_RETENTION_DAYS || '7' }}
       DEDUPE_DAYS: ${{ vars.DEDUPE_DAYS || '30' }}
       LLM_TEMPERATURE: ${{ vars.LLM_TEMPERATURE || '0.85' }}
+      LLM_FALLBACK_TEMPERATURE: ${{ vars.LLM_FALLBACK_TEMPERATURE }}
       APP_TIMEZONE: ${{ vars.APP_TIMEZONE || 'Asia/Tokyo' }}
       ALLOW_INSTRUMENTAL: ${{ vars.ALLOW_INSTRUMENTAL || 'false' }}
 
