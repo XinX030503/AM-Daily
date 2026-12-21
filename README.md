@@ -7,7 +7,7 @@ A credential-free template extracted from the private Daily DJ pipeline. It plan
 ## Start here
 
 ```sh
-git clone --branch rotation --single-branch https://github.com/XinX030503/apple-music-daily-dj-template.git apple-music-daily-dj
+git clone https://github.com/XinX030503/apple-music-daily-dj-template.git apple-music-daily-dj
 cd apple-music-daily-dj
 python -m pip install -r requirements.txt
 python scripts/demo.py

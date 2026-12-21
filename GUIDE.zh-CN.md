@@ -24,7 +24,7 @@ flowchart LR
 在终端执行以下命令，从公开仓库复制双歌单轮转版：
 
 ```sh
-git clone --branch rotation --single-branch https://github.com/XinX030503/apple-music-daily-dj-template.git apple-music-daily-dj
+git clone https://github.com/XinX030503/apple-music-daily-dj-template.git apple-music-daily-dj
 cd apple-music-daily-dj
 python -m pip install -r requirements.txt
 python scripts/demo.py
@@ -33,15 +33,14 @@ python -m unittest discover -s tests
 
 也可以下载 [双歌单轮转版源码 ZIP](https://github.com/XinX030503/apple-music-daily-dj-template/archive/refs/heads/rotation.zip)，解压后进入含 `daily_dj.py` 的目录。如拿到单独分发的 `Apple-Music-Daily-DJ-Rotation.bundle`，也可用 `git clone Apple-Music-Daily-DJ-Rotation.bundle apple-music-daily-dj`。离线演示用两天的虚拟歌单和虚拟评分，打印 `PASS` 时，代表第二天归档了第一天的曲目、换好了今日歌单，并且把新生成的画像传给了第二天选歌。演示只用临时状态文件，不消耗 API 配额。
 
-要在 GitHub 上部署，先创建自己的**空白私有仓库**，不要让 GitHub 自动生成 README。将克隆的 `rotation` 分支改名为 `main`，再把 `origin` 改为你自己的私有仓库地址。从 bundle 克隆的副本已经是 `main`，可以跳过改名。请先把下面地址替换为你自己的。
+要在 GitHub 上部署，先创建自己的**空白私有仓库**，不要让 GitHub 自动生成 README。将 `origin` 改为你自己的私有仓库地址，再把当前分支推送到私有仓库。请先把下面地址替换为你自己的。
 
 ```sh
-git branch -m main
 git remote set-url origin https://github.com/YOUR-USERNAME/YOUR-PRIVATE-REPO.git
-git push -u origin main
+git push -u origin HEAD
 ```
 
-如果使用 ZIP，可先执行 `git init -b main`、`git add .` 和 `git commit -m "Initial Daily DJ template"`，然后用 `git remote add origin` 添加自己的地址，再推送。首次 Git 操作时，可按 GitHub 提示在浏览器中登录授权。公开仓库首页的 **Use this template** 默认复制日推清单版。要使用双歌单轮转，请从本页的 `rotation` 克隆命令或 ZIP 开始。
+如果使用 ZIP，可先执行 `git init -b rotation`、`git add .` 和 `git commit -m "Initial Daily DJ template"`，然后用 `git remote add origin` 添加自己的地址，再推送。首次 Git 操作时，可按 GitHub 提示在浏览器中登录授权。也可以打开公开仓库，选择 **Use this template → Create a new repository → Private**，直接创建轮转版的私有副本。
 
 ## 3. 创建两个歌单并取得 ID
 
