@@ -20,6 +20,8 @@ Apple Music Daily DJ 是一个 GitHub Actions 模板。它根据你的听歌习�
 2. 在 Apple Music 创建「今日推荐」和「近7天日推」两个个人资料库歌单。
 3. 到私有仓库的 **Settings → Secrets and variables → Actions** 添加 `APPLE_USER_TOKEN`、`TODAY_PLAYLIST_ID`、`HISTORY_PLAYLIST_ID` 和 `LLM_API_KEY`。[部署指南](GUIDE.zh-CN.md#2-取得网页-token-和两个歌单-id)有网页取值步骤。
 
+修改现有歌单的标题或简介会保留原来的 `p.` ID，无需更新 Secrets。删除后重建歌单才需要重新取 ID。
+
 ## 验证首次部署
 
 1. 打开 **Actions → Apple Music Daily DJ → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。确认两张歌单通过只读检查，且曲目校验达标。

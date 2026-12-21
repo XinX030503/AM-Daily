@@ -32,7 +32,9 @@ git push -u origin HEAD
 3. **在 Request Headers 复制 `media-user-token`。** 点详情区的 **Headers（标头）**，向下展开 **Request Headers（请求标头）**，找到 `media-user-token` 或 `Media-User-Token`。复制冒号后的完整值，填进 GitHub 的 `APPLE_USER_TOKEN`。不要复制字段名、冒号、引号或两侧的空格。Token 长度可能变化。如果这一行没有该字段，确保请求确实发往 `amp-api.music.apple.com`，再打开另一条带 `/v1/me/` 的 200 请求。只复制自己的会话凭据。
 4. **分别清空请求列表，再记录两个 ID。** 点击 Network 左上角录制圆点旁的 **Clear（清除）** 按钮，再打开 Apple Music 侧栏的 **「今日推荐」**。从新请求中点开状态为 **200**、名称以 `p.` 开头的那行。在 **Headers → General → Request URL** 中，找到 `/v1/me/library/playlists/` 后的 `p.…`，只复制到下一个 `/` 或 `?` 之前，填入 `TODAY_PLAYLIST_ID`。再清空一次，打开 **「近7天日推」**，按相同步骤取得 `HISTORY_PLAYLIST_ID`。两个 ID 必须不同，都以 `p.` 开头。分享链接里的 `pl.u-…` 不能使用。
 
-如果点歌单后没有新请求，保持 Network 开着，先切换到别的页面，再打开目标歌单。仍没有请求时可在目标歌单页面刷新。只改歌单名称通常无需更新 Secret，删除重建则需要重新取 ID。换账号时从空白状态重新部署。不要导出 Network 记录，也不要把完整请求头、截图或 Token 发到聊天或公开仓库。
+如果点歌单后没有新请求，保持 Network 开着，先切换到别的页面，再打开目标歌单。仍没有请求时可在目标歌单页面刷新。换账号时从空白状态重新部署。不要导出 Network 记录，也不要把完整请求头、截图或 Token 发到聊天或公开仓库。
+
+**修改歌单资料无需更新 ID。** 更改现有歌单的标题或简介会保留 `p.` 开头的资料库歌单 ID，无需调整 `TODAY_PLAYLIST_ID` 或 `HISTORY_PLAYLIST_ID`。如果删除后重建，即使沿用原名，也要重新获取对应 ID 并更新 Secret。「今日推荐」的简介会在下次正式更新时由系统重新生成。
 
 ### 准备模型 API Key
 

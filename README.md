@@ -20,6 +20,8 @@ Apple Music Daily DJ is a GitHub Actions template that creates a daily playlist 
 2. Create two personal Apple Music library playlists, 「今日推荐」 and 「近7天日推」. The bundled web adapter uses your Apple Music session token.
 3. Set `APPLE_USER_TOKEN`, `TODAY_PLAYLIST_ID`, `HISTORY_PLAYLIST_ID` and `LLM_API_KEY` under **Settings → Secrets and variables → Actions** in your private repository. The [deployment guide](GUIDE.en.md#2-find-the-apple-music-token-and-playlist-ids) shows how to find the Apple Music values.
 
+Editing an existing playlist’s title or description preserves its `p.` ID. If you delete and recreate the playlist, update its secret with the new ID.
+
 ## Verify your first deployment
 
 1. Open **Actions → Apple Music Daily DJ → Run workflow** on the default branch. Leave `dry_run` checked and `force` unchecked. Confirm that the logs show both playlists passed their read-only checks and the run reached the target track count.
