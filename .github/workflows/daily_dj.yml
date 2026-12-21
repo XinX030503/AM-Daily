@@ -1,0 +1,206 @@
+name: Apple Music Daily DJ
+
+on:
+  schedule:
+    # UTC 21:23 = 北京时间次日 05:23 / 东京时间次日 06:23（避开整点 Actions 排队高峰）
+    - cron: "23 21 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "仅试跑（dry-run）：只读扫描反馈、资料库新增与品味画像，校验选歌并打印；不修改歌单、state.json、恢复记录，也不提交"
+        required: false
+        default: true
+        type: boolean
+      force:
+        description: "强制重跑：同一天已完成更新时，忽略完成标记重新生成并执行（dry-run 时无效）"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apple-music-daily-dj
+  cancel-in-progress: false
+
+jobs:
+  daily-dj:
+    # Live state includes personal listening and recommendation data.
+    if: ${{ github.event.repository.private && github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY_SCHEDULE == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUNBUFFERED: "1"
+      # 权威状态来源分支：同步、恢复、计划保存、最终推送全部使用同一个分支
+      STATE_BRANCH: ${{ github.ref_name }}
+      # 仅用于本次 runner 的运行摘要，不是恢复记录；恢复记录保存在 state.json 的 pending_update 中
+      DAILY_DJ_SUMMARY_FILE: /tmp/daily_dj_summary.json
+      # ===== 必填 Secrets =====
+      # Apple authorization is injected here by the deployer. See APPLE-ADAPTER.md.
+      LISTENER_PREFERENCES: ${{ secrets.LISTENER_PREFERENCES }}
+      TODAY_PLAYLIST_ID: ${{ secrets.TODAY_PLAYLIST_ID }}
+      HISTORY_PLAYLIST_ID: ${{ secrets.HISTORY_PLAYLIST_ID }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      # ===== 可选 Secrets（留空则使用默认值：Google AI Studio 免费层级 / 日本区）=====
+      APPLE_STOREFRONT: ${{ secrets.APPLE_STOREFRONT || 'jp' }}
+      LLM_BASE_URL: ${{ secrets.LLM_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/' }}
+      LLM_MODEL: ${{ secrets.LLM_MODEL || 'gemini-4-helium' }}
+      # ===== 可选 Repository Variables（Settings → Secrets and variables → Actions → Variables）=====
+      DAILY_TRACK_COUNT: ${{ vars.DAILY_TRACK_COUNT || '20' }}
+      HISTORY_RETENTION_DAYS: ${{ vars.HISTORY_RETENTION_DAYS || '7' }}
+      DEDUPE_DAYS: ${{ vars.DEDUPE_DAYS || '30' }}
+      LLM_TEMPERATURE: ${{ vars.LLM_TEMPERATURE || '0.85' }}
+      APP_TIMEZONE: ${{ vars.APP_TIMEZONE || 'Asia/Tokyo' }}
+      ALLOW_INSTRUMENTAL: ${{ vars.ALLOW_INSTRUMENTAL || 'false' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          # 完整历史，保证 Re-run 时 --sync-state 的 git merge --ff-only 可验证祖先关系
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Run daily DJ (dry-run)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
+        run: |
+          echo ">>> workflow_dispatch dry_run=true：只读试跑，不修改歌单、state.json、恢复记录、摘要，也不提交"
+          python daily_dj.py --dry-run
+
+      - name: Sync latest state from remote branch
+        id: sync_state
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: |
+          echo ">>> 正式流程第一步：从远端分支 ${STATE_BRANCH} 同步权威 state.json（覆盖同次 Re-run 的旧触发快照）"
+          python daily_dj.py --sync-state
+
+      - name: Recover pending update
+        id: recover
+        if: ${{ steps.sync_state.outcome == 'success' }}
+        run: |
+          echo ">>> 恢复阶段：只执行已持久化的 pending_update（同日或跨日），不生成今天的新计划；POST 前先把写入意图推送到远端"
+          python daily_dj.py --recover --persist-remote
+
+      - name: Commit and push recovery state
+        id: commit_recovery
+        # 即使 Recover 失败，只要产生了需要保存的恢复状态（例如不确定写入标记），也尝试提交推送；
+        # 但该提交成功仅代表恢复记录已保存，Prepare 仍要求 recover.outcome == 'success' 才放行。
+        if: ${{ !cancelled() && steps.sync_state.outcome == 'success' }}
+        run: |
+          set -u
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if git diff --cached --quiet -- state.json; then
+            echo "state.json 无变化，无需提交恢复状态"
+            echo "status=unchanged" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore: persist recovery state [skip ci]"
+          if ! git pull --rebase --autostash origin "${STATE_BRANCH}"; then
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::拉取远端恢复状态失败，未进入当天 Prepare"
+            exit 1
+          fi
+          if git push origin "HEAD:refs/heads/${STATE_BRANCH}"; then
+            echo "status=confirmed" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::恢复状态推送失败，未进入当天 Prepare"
+            exit 1
+          fi
+
+      - name: Prepare update plan
+        id: prepare
+        # 恢复成功且恢复状态已确认推送/无变化才进入 Prepare；恢复失败即使标记提交成功也不放行
+        if: ${{ steps.recover.outcome == 'success' && (steps.commit_recovery.outputs.status == 'confirmed' || steps.commit_recovery.outputs.status == 'unchanged') }}
+        env:
+          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.force == true && 'true' || 'false' }}
+        run: |
+          if [ "$FORCE_RUN" = "true" ]; then
+            echo ">>> 强制重跑已开启：忽略同日完成标记"
+            python daily_dj.py --prepare --force
+          else
+            python daily_dj.py --prepare
+          fi
+
+      - name: Commit and push plan record
+        id: commit_plan
+        if: ${{ steps.prepare.outcome == 'success' }}
+        run: |
+          set -u
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if git diff --cached --quiet -- state.json; then
+            echo "state.json 无变化，无需提交计划记录"
+            echo "status=unchanged" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore: persist daily update plan [skip ci]"
+          if ! git pull --rebase --autostash origin "${STATE_BRANCH}"; then
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::拉取远端 state.json 失败，未执行 Apple 写入"
+            exit 1
+          fi
+          if git push origin "HEAD:refs/heads/${STATE_BRANCH}"; then
+            echo "status=confirmed" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::更新计划推送失败，未执行 Apple 写入"
+            exit 1
+          fi
+
+      - name: Apply update plan
+        id: apply
+        if: ${{ steps.commit_plan.outputs.status == 'confirmed' || steps.commit_plan.outputs.status == 'unchanged' }}
+        run: |
+          echo ">>> 今天的新计划已持久化到仓库；每次 Apple POST 前会先把不确定写入意图推送到远端并确认"
+          python daily_dj.py --apply --persist-remote
+
+      - name: Commit and push final state
+        id: commit_state
+        if: ${{ !cancelled() && (steps.commit_plan.outputs.status == 'confirmed' || steps.commit_plan.outputs.status == 'unchanged') }}
+        run: |
+          set -u
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if git diff --cached --quiet -- state.json; then
+            echo "state.json 无变化，无需提交最终状态"
+            echo "status=unchanged" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore: update daily recommendation state [skip ci]"
+          if ! git pull --rebase --autostash origin "${STATE_BRANCH}"; then
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::拉取远端失败；远端仍保留待恢复更新计划，下次运行会自动续跑"
+            exit 1
+          fi
+          if git push origin "HEAD:refs/heads/${STATE_BRANCH}"; then
+            echo "status=confirmed" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::最终 state.json 推送失败；远端仍保留待恢复更新计划，下次运行会自动续跑"
+            exit 1
+          fi
+
+      - name: Write run summary
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        env:
+          PREPARE_OUTCOME: ${{ steps.prepare.outcome }}
+          APPLY_OUTCOME: ${{ steps.apply.outcome }}
+          GIT_RECOVERY_STATUS: ${{ steps.commit_recovery.outputs.status }}
+          GIT_PLAN_STATUS: ${{ steps.commit_plan.outputs.status }}
+          GIT_FINAL_STATUS: ${{ steps.commit_state.outputs.status }}
+        run: python daily_dj.py --write-summary

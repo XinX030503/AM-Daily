@@ -1,0 +1,11 @@
+/.env
+/.env.*
+!/.env.example
+__pycache__/
+.venv/
+.ruff_cache/
+*.pyc
+*.p8
+*.pem
+*.key
+*token_cache*.json
