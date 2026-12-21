@@ -904,7 +904,7 @@ class ResumablePlanTests(unittest.TestCase):
             )
             self.assertEqual(code, 0)
             self.assertIn(
-                "Apple Music Daily DJ 运行摘要", step_path.read_text(encoding="utf-8")
+                "AM-Daily 运行摘要", step_path.read_text(encoding="utf-8")
             )
 
 

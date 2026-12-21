@@ -1,10 +1,10 @@
-# Apple Music Daily DJ · 每日歌单轮转
+# AM-Daily · 每日歌单轮转
 
 简体中文 · [English](README.md)
 
-Apple Music Daily DJ 是一个 GitHub Actions 模板。它根据你的听歌习惯生成「今日推荐」，并把上一轮推荐滚动归档到「近7天日推」。
+AM-Daily 是一个 GitHub Actions 模板。它根据你的听歌习惯生成「今日推荐」，并把上一轮推荐滚动归档到「近7天日推」。
 
-**[Use this template · 一键创建私有副本](https://github.com/XinX030503/apple-music-daily-dj-template/generate)**
+**[Use this template · 一键创建私有副本](https://github.com/XinX030503/AM-Daily/generate)**
 
 ## 歌单如何自动生成
 
@@ -24,7 +24,7 @@ Apple Music Daily DJ 是一个 GitHub Actions 模板。它根据你的听歌习�
 
 ## 验证首次部署
 
-1. 打开 **Actions → Apple Music Daily DJ → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。确认两张歌单通过只读检查，且曲目校验达标。
+1. 打开 **Actions → AM-Daily → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。确认两张歌单通过只读检查，且曲目校验达标。
 2. 关闭 Apple Music 自动入库，再取消勾选 `dry_run` 运行一次。到 Apple Music 核对「今日推荐」，确认 Actions 摘要显示写入已回读、最终状态已推送。
 3. 此后每日定时自动启用。进入下一个业务日后，核对「近7天日推」是否收到上一轮曲目。要暂停定时，可将可选的仓库变量 `ENABLE_DAILY_SCHEDULE` 设为 `false`。
 
@@ -35,8 +35,8 @@ Apple Music Daily DJ 是一个 GitHub Actions 模板。它根据你的听歌习�
 安装 Git 和 Python 3.12。演示使用模拟数据和临时状态文件，无需账号或 API Key。
 
 ```sh
-git clone https://github.com/XinX030503/apple-music-daily-dj-template.git apple-music-daily-dj
-cd apple-music-daily-dj
+git clone https://github.com/XinX030503/AM-Daily.git AM-Daily
+cd AM-Daily
 python -m pip install -r requirements.txt
 python scripts/demo.py
 python -m unittest discover -s tests

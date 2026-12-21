@@ -10,4 +10,4 @@ Thanks to the maintainers and contributors of these projects. The template depen
 | [actions/checkout](https://github.com/actions/checkout) | Checks out the repository in a workflow run | MIT |
 | [actions/setup-python](https://github.com/actions/setup-python) | Provides the workflow Python runtime | MIT |
 
-Google Gemini and Apple Music are separate services with their own terms and authorization. The private Daily DJ pipeline supplied the workflow, Apple Music client, recommendation, feedback and recovery logic. This package contains no third-party Apple adapter.
+Google Gemini and Apple Music are separate services with their own terms and authorization. The original private pipeline supplied the workflow, Apple Music client, recommendation, feedback and recovery logic. This package contains no third-party Apple adapter.

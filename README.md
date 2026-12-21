@@ -1,10 +1,10 @@
-# Apple Music Daily DJ · Playlist Rotation
+# AM-Daily · Playlist Rotation
 
 English · [简体中文](README.zh-CN.md)
 
-Apple Music Daily DJ is a GitHub Actions template that creates a daily playlist based on your listening habits. It refreshes your daily picks and keeps the previous recommendations in a rolling seven-day archive.
+AM-Daily is a GitHub Actions template that creates a daily playlist based on your listening habits. It refreshes your daily picks and keeps the previous recommendations in a rolling seven-day archive.
 
-**[Use this template · Create a private repository](https://github.com/XinX030503/apple-music-daily-dj-template/generate)**
+**[Use this template · Create a private repository](https://github.com/XinX030503/AM-Daily/generate)**
 
 ## How playlists are generated
 
@@ -24,7 +24,7 @@ Editing an existing playlist’s title or description preserves its `p.` ID. If 
 
 ## Verify your first deployment
 
-1. Open **Actions → Apple Music Daily DJ → Run workflow** on the default branch. Leave `dry_run` checked and `force` unchecked. Confirm that the logs show both playlists passed their read-only checks and the run reached the target track count.
+1. Open **Actions → AM-Daily → Run workflow** on the default branch. Leave `dry_run` checked and `force` unchecked. Confirm that the logs show both playlists passed their read-only checks and the run reached the target track count.
 2. Turn off automatic library additions and run again with `dry_run` unchecked. Confirm that the daily playlist has the new tracks, the run summary reports a successful Apple Music readback, and the final state was pushed to the default branch.
 3. The next scheduled run can now proceed automatically. Check the archive the next day to confirm it contains the previous picks. To pause scheduled updates, set the optional repository variable `ENABLE_DAILY_SCHEDULE` to `false`.
 
@@ -35,8 +35,8 @@ The template defaults to the Japanese storefront (`jp`) and the configured model
 Requires Git and Python 3.12. The demo uses synthetic data and temporary state, so you can try it without an account or API key.
 
 ```sh
-git clone https://github.com/XinX030503/apple-music-daily-dj-template.git apple-music-daily-dj
-cd apple-music-daily-dj
+git clone https://github.com/XinX030503/AM-Daily.git AM-Daily
+cd AM-Daily
 python -m pip install -r requirements.txt
 python scripts/demo.py
 python -m unittest discover -s tests

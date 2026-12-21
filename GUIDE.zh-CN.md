@@ -1,4 +1,4 @@
-# Apple Music Daily DJ 部署指南
+# AM-Daily 部署指南
 
 简体中文 · [English](GUIDE.en.md) · [项目首页](README.zh-CN.md)
 
@@ -8,19 +8,19 @@
 
 模板自带 Apple Music 网页接入、选歌、双歌单轮转和恢复流程。创建私有仓库并填好四个必填 Secrets 后，即可从 GitHub Actions 开始试跑。
 
-**[Use this template · 一键创建私有副本](https://github.com/XinX030503/apple-music-daily-dj-template/generate)**
+**[Use this template · 一键创建私有副本](https://github.com/XinX030503/AM-Daily/generate)**
 
 ## 1. 创建私有仓库
 
 1. 登录 GitHub，点击上方的 **Use this template** 直达创建页。也可在公开仓库首页点击 **Use this template → Create a new repository**。
-2. 在 **Repository name** 填写自己的仓库名，例如 `apple-music-daily-dj`。GitHub 网页要求填写仓库名。选择 **Private** 后创建仓库。
+2. 在 **Repository name** 填写自己的仓库名，例如 `AM-Daily`。GitHub 网页要求填写仓库名。选择 **Private** 后创建仓库。
 3. 如需用终端克隆或推送，运行 `gh auth login`，选择 GitHub.com、HTTPS 和浏览器登录，并同意设置 Git 身份验证。网页创建和编辑仓库无需自行生成 PAT。
 
 如果直达链接也无法使用，可先克隆模板，再创建一个不预填 README、许可证或 `.gitignore` 的空白私有仓库。把下方示例地址替换成自己的仓库地址。
 
 ```sh
-git clone https://github.com/XinX030503/apple-music-daily-dj-template.git apple-music-daily-dj
-cd apple-music-daily-dj
+git clone https://github.com/XinX030503/AM-Daily.git AM-Daily
+cd AM-Daily
 git remote set-url origin https://github.com/YOUR-USERNAME/YOUR-PRIVATE-REPO.git
 git push -u origin HEAD
 ```
@@ -57,12 +57,12 @@ git push -u origin HEAD
 
 - **仓库 Secret** 指 **私有仓库 → Settings → Secrets and variables → Actions → Secrets → New repository secret**。名称填写表中的变量名，值私下录入。
 - **仓库 Variable** 指 **私有仓库 → Settings → Secrets and variables → Actions → Variables → New repository variable**。
-- **运行表单** 指 **私有仓库 → Actions → Apple Music Daily DJ → Run workflow**。选择私有仓库的默认分支。
+- **运行表单** 指 **私有仓库 → Actions → AM-Daily → Run workflow**。选择私有仓库的默认分支。
 
 | 字段 | 你的填写 | GitHub 路径 | 填写说明 |
 | --- | --- | --- | --- |
 | GitHub PAT | | GitHub 头像 → Settings → Developer settings → Personal access tokens → Tokens (classic) | 建议留空。终端使用 `gh auth login`。仅当你自己的部署工具明确需要 classic PAT 时，再按需选 `repo` 和 `workflow`，有效期选 7 天，部署验证后从同一页面删除。无需创建 PAT 的仓库 Secret。 |
-| 仓库名 | | [Use this template](https://github.com/XinX030503/apple-music-daily-dj-template/generate) → Repository name | 建议用 `apple-music-daily-dj`，并选择 **Private**。 |
+| 仓库名 | | [Use this template](https://github.com/XinX030503/AM-Daily/generate) → Repository name | 建议用 `AM-Daily`，并选择 **Private**。 |
 | `APPLE_USER_TOKEN` | | 私有仓库 → 仓库 Secret → `APPLE_USER_TOKEN` | 必填。填写第 2 节从自己账号的网页请求中复制的 `media-user-token`。 |
 | `TODAY_PLAYLIST_ID` | | 私有仓库 → 仓库 Secret → `TODAY_PLAYLIST_ID` | 必填。「今日推荐」的 `p.` 开头的资料库歌单 ID。 |
 | `HISTORY_PLAYLIST_ID` | | 私有仓库 → 仓库 Secret → `HISTORY_PLAYLIST_ID` | 必填。「近7天日推」的另一个 `p.` 开头的资料库歌单 ID。 |
@@ -93,7 +93,7 @@ git push -u origin HEAD
 
 ## 4. 新用户首次部署验证
 
-1. **只读试跑。** 打开私有仓库的 **Actions → Apple Music Daily DJ → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。运行结束后，展开 **Run daily DJ (dry-run)** 日志。确认两张歌单都显示「只读检查通过」，有效曲目数达到目标（默认 20 首）。试跑可能消耗模型配额，歌单和 `state.json` 都不会改动，也不会启用定时。
+1. **只读试跑。** 打开私有仓库的 **Actions → AM-Daily → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。运行结束后，展开 **Run AM-Daily (dry-run)** 日志。确认两张歌单都显示「只读检查通过」，有效曲目数达到目标（默认 20 首）。试跑可能消耗模型配额，歌单和 `state.json` 都不会改动，也不会启用定时。
 2. **验证实际写入。** 确认两个 ID 指向测试歌单并已关闭自动入库。再次点 **Run workflow**，取消勾选 `dry_run`，继续保持 `force` 关闭。打开 Apple Music 确认「今日推荐」有新曲目。再看 Actions 摘要，确认 **Apple 写入**显示回读已确认，**Git 状态**中最终 `state.json` 已推送。首次运行前两张歌单都为空时，「近7天日推」仍为空是正常的。
 3. **检查第一次定时归档。** 首次正式运行完成回读且最终状态成功推送后，定时自动启用，无需手动填 `true`。下一个计划时段结束后，在 Actions 确认 **schedule** 触发的运行成功。等该运行进入下一个业务日后，检查「近7天日推」是否收录上一轮曲目。同一业务日的重复运行会跳过已完成的更新。
 4. **按需暂停或恢复。** 到 **Settings → Secrets and variables → Actions → Variables**，将 `ENABLE_DAILY_SCHEDULE` 设为 `false` 可暂停每日定时。删除该变量即可恢复自动判断。两种设置下都可以手动运行。
@@ -114,7 +114,7 @@ git push -u origin HEAD
 
 1. 在自己的私有仓库打开 **Code → 根目录 → [`daily_dj.py`](daily_dj.py)**，点击铅笔图标进入编辑。
 2. 搜索 [`build_system_prompt()`](daily_dj.py#L1536) 修改选歌规则、语言要求和主题文案。想改每天送给模型的内容，例如最近播放、反馈或排重列表，则编辑 [`build_user_prompt()`](daily_dj.py#L1637)。保留程序需要的 JSON 字段 `theme`、`intro`、`recommendations`。
-3. 把改动提交或合并到默认分支，再到 **Actions → Apple Music Daily DJ → Run workflow**，保持 `dry_run` 勾选，检查推荐结果和有效曲目数。
+3. 把改动提交或合并到默认分支，再到 **Actions → AM-Daily → Run workflow**，保持 `dry_run` 勾选，检查推荐结果和有效曲目数。
 
 如果只想加一句偏好，例如「最近想多听女声 City Pop，少推现场版」，可直接到 **Settings → Secrets and variables → Actions → Secrets** 新增或更新 `LISTENER_PREFERENCES`，无需编辑代码。
 

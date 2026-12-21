@@ -1344,7 +1344,7 @@ class LLMClient:
             # 读超时放宽到 240 秒；4 次尝试仍在工作流 30 分钟上限内
             timeout=httpx.Timeout(240.0, connect=15.0),
             transport=transport,
-            headers={"User-Agent": "apple-music-daily-dj/1.0"},
+            headers={"User-Agent": "AM-Daily/1.0"},
         )
 
     def __enter__(self) -> Self:
@@ -4990,7 +4990,7 @@ def render_run_summary(
         else "| 状态来源 | 未同步（本地 / dry-run） |"
     )
     lines = [
-        "### Apple Music Daily DJ 运行摘要",
+        "### AM-Daily 运行摘要",
         "",
         "| 项目 | 状态 |",
         "| --- | --- |",
