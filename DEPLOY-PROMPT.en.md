@@ -40,7 +40,8 @@ My deployment choices
    me what is blocked.
 
 2. Help me prepare the credentials. Ask me to sign in to Apple Music on the web with a subscribed account
-   and set up two empty library playlists, Daily Picks and Last 7 Days. Follow section 2 of the guide. In
+   and set up two empty library playlists, one for daily picks and one for the archive. I can name them
+   however I like. Follow section 2 of the guide. In
    DevTools → Network, filter for amp-api and copy the media-user-token value from Headers → Request
    Headers in a 200 request. Open each playlist separately and get its p. ID from the Request URL after
    /v1/me/library/playlists/. Have me prepare my own API key with my chosen recommendation provider.
@@ -50,8 +51,8 @@ My deployment choices
 3. Set up the private repository. Open Settings → Secrets and variables → Actions → Secrets → New
    repository secret and guide me through entering the four required secrets privately.
    - APPLE_USER_TOKEN = my media-user-token.
-   - TODAY_PLAYLIST_ID = the p. ID for Daily Picks.
-   - HISTORY_PLAYLIST_ID = the p. ID for Last 7 Days, distinct from the daily playlist ID.
+   - TODAY_PLAYLIST_ID = the p. ID for the daily playlist.
+   - HISTORY_PLAYLIST_ID = the p. ID for the archive playlist, distinct from the daily playlist ID.
    - LLM_API_KEY = the key for the recommendation provider.
    Leave the storefront unset for Japan. For another region, add APPLE_STOREFRONT. When using a different
    model or provider, verify LLM_MODEL, LLM_BASE_URL, and the key against the provider's documentation.
@@ -76,7 +77,7 @@ My deployment choices
    the same workflow on the same default branch with dry_run=false and force=false. Stop at the dry-run
    if I did not opt in, the playlist targets are unclear, or an update is already pending recovery. After
    a live run, verify that the Actions summary confirms Apple readback under Apple 写入 and a successful
-   push of the final state.json under Git 状态. Ask me to check Daily Picks for the new tracks in Apple
+   push of the final state.json under Git 状态. Ask me to check the daily playlist for new tracks in Apple
    Music. If both playlists started empty, the archive can be empty on day one. If the Apple write or the
    Git push cannot be confirmed, preserve pending_update, avoid clearing either playlist or forcing
    another run, and follow the guide's recovery instructions.
@@ -86,7 +87,7 @@ My deployment choices
    If an existing value is false, report that scheduling is paused and leave it unchanged. The template's
    default cron is 21:23 UTC daily, or 05:23 the next day in Beijing and Hong Kong and 06:23 in Tokyo.
    Check the actual workflow for the configured time. If the next scheduled run has not happened yet, say
-   so. Tell me to check the schedule event in Actions and verify that Last 7 Days gets the previous
+   so. Tell me to check the schedule event in Actions and verify that the archive gets the previous
    picks. Report the private repository URL, default branch, dry-run and live run links and results,
    verified scheduling status, and any remaining steps. Leave private listening data and credentials out
    of the report.

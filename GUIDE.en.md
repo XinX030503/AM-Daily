@@ -35,12 +35,12 @@ Use **your private repository** for the rest of this guide. The workflow runs on
 
 ## 2. Find the Apple Music token and playlist IDs
 
-Sign in to [Apple Music on the web](https://music.apple.com/) with a subscribed account. Create two empty playlists in your personal library, for example **Daily Picks** (「今日推荐」) and **Last 7 Days** (「近7天日推」). Starting with empty playlists keeps your existing music out of the first test.
+Sign in to [Apple Music on the web](https://music.apple.com/) with a subscribed account. Create two empty playlists in your personal library. Name them however you like. This guide uses **Daily Picks** for the latest recommendations and **Last 7 Days** for the archive. Assign the daily playlist's ID to `TODAY_PLAYLIST_ID` and the archive playlist's ID to `HISTORY_PLAYLIST_ID`.
 
 1. **Open Network and close the Search sidebar.** In desktop Chrome or Edge, press **F12** and open **Network**. In the Network panel's own **Filter** box, enter `amp-api` or `domain:amp-api.music.apple.com`.
 2. **Select a 200 request from the Name column.** Open a library playlist in Apple Music to generate requests. Click a **fetch/XHR** row with status **200**. It may have a `{}` icon.
 3. **Copy `media-user-token` from Request Headers.** Select **Headers**, scroll down to **Request Headers**, and copy the full value after `media-user-token` or `Media-User-Token`. Paste only the value into `APPLE_USER_TOKEN`, excluding the header name, colon, quotes, and surrounding whitespace. Its length can vary.
-4. **Clear the request list before opening each playlist.** Click **Clear** beside the Network recording dot, then open **Daily Picks**. Click the new 200 request named `p.…`. Under **Headers → General → Request URL**, copy the segment after `/v1/me/library/playlists/` up to the next `/` or `?`. Use it for `TODAY_PLAYLIST_ID`. Clear the list again, open **Last 7 Days**, and repeat for `HISTORY_PLAYLIST_ID`. The two IDs must differ and both begin with `p.`. A share link containing `pl.u-…` will not work.
+4. **Clear the request list before opening each playlist.** Click **Clear** beside the Network recording dot, then open the playlist you chose for **daily picks**. Click the new 200 request named `p.…`. Under **Headers → General → Request URL**, copy the segment after `/v1/me/library/playlists/` up to the next `/` or `?`. Use it for `TODAY_PLAYLIST_ID`. Clear the list again, open your **archive playlist**, and repeat for `HISTORY_PLAYLIST_ID`. The two IDs must differ and both begin with `p.`. A share link containing `pl.u-…` will not work.
 
 If a playlist opens without generating a request, keep Network open, switch pages, and reopen the playlist. You can also refresh its page. Start with fresh state if you change Apple accounts. Keep tokens, full headers, and Network exports out of chat, screenshots, and Git commits.
 
@@ -52,10 +52,7 @@ Create a key in [Google AI Studio](https://aistudio.google.com/apikey) and check
 
 ### Turn off automatic library additions before the first write
 
-Check the setting on devices that use the same library so playlist additions will not automatically add songs to your main library.
-
-- **iPhone** · [Settings → Apps → Music](https://support.apple.com/guide/iphone/create-edit-and-delete-playlists-iph21addc265/ios), then turn off **Add Playlist Songs**.
-- **Mac** · [Music → Settings → Advanced](https://support.apple.com/guide/music/change-advanced-settings-mus3a4e3959/mac), then turn off **Playlists** under **Add songs to Library when adding to**.
+Follow the [device settings in the README](README.md#turn-off-automatic-library-additions) so playlist additions will not automatically add songs to your main library.
 
 ## 3. Setup checklist
 
@@ -126,7 +123,7 @@ If a live run stops because an append could not be confirmed, keep `pending_upda
 
 ## 5. Offline demo and everyday use
 
-**Refresh on demand.** Open **Actions → AM-Daily → Run workflow**, select the default branch, uncheck `dry_run`, and check `force`. Existing shortcuts can keep sending `dry_run: false` and `force: true`. Manual runs update only the daily playlist. Scheduled runs archive previous picks and remove expired tracks. If you refresh before the scheduled run, the previous day's picks are saved for that run to archive.
+**Refresh on demand.** Open **Actions → AM-Daily → Run workflow**, select the default branch, uncheck `dry_run`, and check `force`. You can also follow the [iPhone Shortcuts setup guide](SHORTCUTS.en.md) for your private repository. Manual runs update only the daily playlist. Scheduled runs archive previous picks and remove expired tracks. If you refresh before the scheduled run, the previous day's picks are saved for that run to archive.
 
 Existing private copies need to bring in the template update separately. Before upgrading, let the old workflow finish any pending plan and keep the private copy's own `state.json`.
 

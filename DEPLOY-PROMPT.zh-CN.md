@@ -31,7 +31,7 @@
 正式运行需要允许工作流的 GITHUB_TOKEN 将状态提交推送到默认分支，如遇到策略阻止，请指出具体问题。
 
 2. 指导我准备凭据。
-   请一次告诉我要在 Apple Music 网页版登录有订阅的账号，并准备两个资料库空歌单「今日推荐」和「近7天日推」。
+   请一次告诉我要在 Apple Music 网页版登录有订阅的账号，并准备两个资料库空歌单，分别用作日推和历史归档。名称可以自定，例如「今日推荐」和「近7天日推」。
    按指南第 2 节，用开发者工具的 Network 筛选 amp-api。
    在已打开的 200 请求中，从 Headers → Request Headers 复制 media-user-token 的值。
    分别打开两个歌单，从对应请求的 Request URL 中找到 /v1/me/library/playlists/ 后的 p. 开头的 ID。
@@ -42,8 +42,8 @@
 3. 配置私有仓库。
    请打开目标仓库的 Settings → Secrets and variables → Actions → Secrets → New repository secret，指导我私下填写四个必填 Secret。
    - APPLE_USER_TOKEN = 自己的 media-user-token。
-   - TODAY_PLAYLIST_ID = 「今日推荐」的 p. ID。
-   - HISTORY_PLAYLIST_ID = 「近7天日推」的 p. ID，与今日歌单 ID 不同。
+   - TODAY_PLAYLIST_ID = 日推歌单的 p. ID。
+   - HISTORY_PLAYLIST_ID = 历史归档歌单的 p. ID，与日推歌单 ID 不同。
    - LLM_API_KEY = 日推模型服务商的 API Key。
    日区沿用默认值，其他地区添加 APPLE_STOREFRONT。
    若使用其他模型或服务商，按服务商的官方文档确认 LLM_MODEL、LLM_BASE_URL 和 Key 属于同一套服务，基础地址末尾省去 /chat/completions。
@@ -65,7 +65,7 @@
    如果我已在上面的选项中授权正式写入，并且只读试跑确认通过，在同一私有仓库默认分支再运行一次，设置 dry_run=false、force=false。
    如果未授权、歌单不明确或已有待恢复计划，请停止在只读阶段并说明原因。
    正式运行后检查 Actions 摘要，分别确认 Apple 写入已回读验证，以及最终 state.json 已推送到默认分支。
-   请我在 Apple Music 查看「今日推荐」是否出现新曲目。
+   请我在 Apple Music 查看日推歌单是否出现新曲目。
    两个歌单原本为空时，历史歌单第一天可以是空的。
    若 Apple 写入或 Git 推送无法确认，保留 pending_update，不清空歌单、不强制重跑，按指南的恢复说明处理。
 
@@ -73,7 +73,7 @@
    首次正式写入经回读且最终状态已推送后，模板自动放行定时更新，无需手动把 ENABLE_DAILY_SCHEDULE 设为 true。
    若已有值为 false，告诉我定时仍暂停并保留原值。
    默认 cron 是每天 UTC 21:23（北京时间／香港时间次日 05:23，东京次日 06:23），以当前仓库的工作流为准。
-   若下一次定时尚未触发，说明届时去 Actions 查 schedule 记录，并检查近7天日推是否收录上一轮推荐。
+   若下一次定时尚未触发，说明届时去 Actions 查 schedule 记录，并检查历史歌单是否收录上一轮推荐。
    最后只汇报私有仓库地址、默认分支、只读和正式运行链接及各自结果、已核实的定时状态和剩余操作。
    不要转贴私人听歌记录或凭据。
 ```

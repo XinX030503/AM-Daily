@@ -35,12 +35,12 @@ git push -u origin HEAD
 
 ## 2. 取得网页 Token 和两个歌单 ID
 
-用有 Apple Music 订阅的账号打开 [Apple Music 网页版](https://music.apple.com/) 并登录。在个人资料库创建两个空歌单，命名为 **「今日推荐」** 和 **「近7天日推」**。首次部署建议使用新建的空歌单。
+用有 Apple Music 订阅的账号打开 [Apple Music 网页版](https://music.apple.com/) 并登录。在个人资料库创建两个空歌单，分别用作日推和历史归档。歌单可以自行命名，本指南以「今日推荐」和「近7天日推」为例。日推歌单的 ID 填入 `TODAY_PLAYLIST_ID`，历史歌单的 ID 填入 `HISTORY_PLAYLIST_ID`。
 
 1. **打开 Network，关闭 Search。** 在桌面 Chrome 或 Edge 按 **F12** 打开开发者工具，再点 **Network（网络）**。确认 Network 请求列表已经展开。在 Network 自己的 **Filter** 框输入 `amp-api`，也可以用 `domain:amp-api.music.apple.com` 精确筛选。
 2. **在 Name 列点击一条 200 请求。** 在 Apple Music 网页点开任一资料库歌单，让 Network 出现新请求。选中状态为 **200** 且类型为 **fetch/XHR** 的一行。这类请求名称前有时会显示 `{}` 图标。
 3. **在 Request Headers 复制 `media-user-token`。** 点详情区的 **Headers（标头）**，向下展开 **Request Headers（请求标头）**，找到 `media-user-token` 或 `Media-User-Token`。复制冒号后的完整值，填进 GitHub 的 `APPLE_USER_TOKEN`。不要复制字段名、冒号、引号或两侧的空格。Token 长度可能变化。
-4. **分别清空请求列表，再记录两个 ID。** 点击 Network 左上角录制圆点旁的 **Clear（清除）** 按钮，再打开 Apple Music 侧栏的 **「今日推荐」**。从新请求中点开状态为 **200**、名称以 `p.` 开头的那行。在 **Headers → General → Request URL** 中，找到 `/v1/me/library/playlists/` 后的 `p.…`，只复制到下一个 `/` 或 `?` 之前，填入 `TODAY_PLAYLIST_ID`。再清空一次，打开 **「近7天日推」**，按相同步骤取得 `HISTORY_PLAYLIST_ID`。两个 ID 必须不同，都以 `p.` 开头。分享链接里的 `pl.u-…` 不能使用。
+4. **分别清空请求列表，再记录两个 ID。** 点击 Network 左上角录制圆点旁的 **Clear（清除）** 按钮，再打开你选作**日推**的歌单。从新请求中点开状态为 **200**、名称以 `p.` 开头的那行。在 **Headers → General → Request URL** 中，找到 `/v1/me/library/playlists/` 后的 `p.…`，只复制到下一个 `/` 或 `?` 之前，填入 `TODAY_PLAYLIST_ID`。再清空一次，打开你选作**历史归档**的歌单，按相同步骤取得 `HISTORY_PLAYLIST_ID`。两个 ID 必须不同，都以 `p.` 开头。分享链接里的 `pl.u-…` 不能使用。
 
 如果点歌单后没有新请求，保持 Network 开着，先切换到别的页面，再打开目标歌单。仍没有请求时可在目标歌单页面刷新。换账号时从空白状态重新部署。不要导出 Network 记录，也不要把完整请求头、截图或 Token 发到聊天或公开仓库。
 
@@ -52,10 +52,7 @@ git push -u origin HEAD
 
 ### 正式写入前关闭自动入库
 
-在使用同一资料库的设备上检查音乐设置，避免加入日推歌单的歌曲自动进入主资料库。
-
-- **iPhone**：[设置 → App → 音乐](https://support.apple.com/guide/iphone/create-edit-and-delete-playlists-iph21addc265/ios)，关闭「添加播放列表歌曲」。
-- **Mac**：[音乐 → 设置 → 高级](https://support.apple.com/guide/music/change-advanced-settings-mus3a4e3959/mac)，在「添加以下项目时将歌曲加入资料库」下关闭「播放列表」（英文为 **Add songs to Library when adding to → Playlists**）。
+请按 [README 的设备设置步骤](README.zh-CN.md#关闭歌单歌曲自动入库)关闭自动入库，避免加入日推歌单的歌曲自动进入主资料库。
 
 ## 3. 部署填写表
 
@@ -70,8 +67,8 @@ git push -u origin HEAD
 | GitHub PAT | | GitHub 头像 → Settings → Developer settings → Personal access tokens → Tokens (classic) | 建议留空。终端使用 `gh auth login`。仅当你自己的部署工具明确需要 classic PAT 时，再按需选 `repo` 和 `workflow`，有效期选 7 天，部署验证后从同一页面删除。无需创建 PAT 的仓库 Secret。 |
 | 仓库名 | | [Use this template](https://github.com/XinX030503/AM-Daily/generate) → Repository name | 建议用 `AM-Daily`，并选择 **Private**。 |
 | `APPLE_USER_TOKEN` | | 私有仓库 → 仓库 Secret → `APPLE_USER_TOKEN` | 必填。填写第 2 节从自己账号的网页请求中复制的 `media-user-token`。 |
-| `TODAY_PLAYLIST_ID` | | 私有仓库 → 仓库 Secret → `TODAY_PLAYLIST_ID` | 必填。「今日推荐」的 `p.` 开头的资料库歌单 ID。 |
-| `HISTORY_PLAYLIST_ID` | | 私有仓库 → 仓库 Secret → `HISTORY_PLAYLIST_ID` | 必填。「近7天日推」的另一个 `p.` 开头的资料库歌单 ID。 |
+| `TODAY_PLAYLIST_ID` | | 私有仓库 → 仓库 Secret → `TODAY_PLAYLIST_ID` | 必填。日推歌单的 `p.` 开头的资料库歌单 ID。 |
+| `HISTORY_PLAYLIST_ID` | | 私有仓库 → 仓库 Secret → `HISTORY_PLAYLIST_ID` | 必填。历史归档歌单的另一个 `p.` 开头的资料库歌单 ID。 |
 | `LLM_API_KEY` | | 私有仓库 → 仓库 Secret → `LLM_API_KEY` | 必填。使用自己的 AI Studio 或其他兼容服务的 API Key。 |
 | `LLM_MODEL` | | 私有仓库 → 仓库 Secret → `LLM_MODEL` | 模板沿用 `gemini-4-helium`，留空即可使用此默认值。需要覆盖时，填写自己账号可用的模型 ID。 |
 | dry-run 通过后是否正式写入 | | 私有仓库 → 运行表单 → `dry_run` | 建议先保持勾选（`true`，不写入）。日志通过且已关闭自动入库后，另开一次运行并取消勾选（`false`，正式写入）。 |
@@ -128,7 +125,7 @@ git push -u origin HEAD
 
 ## 5. 离线体验与日常使用
 
-**刷新AM日推。** 打开 **Actions → AM-Daily → Run workflow**，选择默认分支，取消勾选 `dry_run`，勾选 `force`。已有快捷指令可继续传 `dry_run: false` 和 `force: true`。手动运行只更新「今日推荐」，归档和清理过期曲目都由定时任务执行。若当天定时前已手动刷新，前一业务日的曲目会暂存，等定时任务再归档。
+**刷新 AM-Daily。** 打开 **Actions → AM-Daily → Run workflow**，选择默认分支，取消勾选 `dry_run`，勾选 `force`。也可以按 [iPhone 快捷指令设置指南](SHORTCUTS.zh-CN.md)配置自己的私有仓库。手动运行只更新「今日推荐」，归档和清理过期曲目都由定时任务执行。若当天定时前已手动刷新，前一业务日的曲目会暂存，等定时任务再归档。
 
 已有的私有副本需要自行同步模板更新。升级前先让旧版工作流完成尚未结束的更新计划，并保留私有副本自己的 `state.json`。
 
