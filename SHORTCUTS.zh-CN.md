@@ -10,7 +10,9 @@
 
 1. 在 iPhone 的 Safari 下载。点下载项，或在「文件」App 的下载目录中打开 `AM-Daily-Refresh.shortcut`，进入「快捷指令」的添加流程。
 2. 在导入界面填入**私有仓库**（格式为 `OWNER/REPO`，例如 `my-account/music-daily`，省略 `https://github.com/`）和**默认分支**（例如 `main` 或 `rotation`）。之后可以编辑指令顶部的两张「文本」卡片，修改相同的值。
-3. 点运行，从密码管理器粘贴自己的 [GitHub Fine-grained PAT](#创建-github-访问令牌)。如果 iOS 询问是否允许网络连接，确认目标是 `api.github.com`。令牌会在每次运行时询问，模板不会保存它。
+3. 打开刚添加的快捷指令的编辑界面。在顶部第三张「文本」卡片，把 `PASTE_YOUR_GITHUB_PAT_HERE` 换成自己的 [GitHub Fine-grained PAT](#创建-github-访问令牌)，点「完成」。这里只填令牌本身。之后点一下就能刷新，只在令牌到期或更换时回来更新。如果首次运行询问网络访问权限，确认目标是 `api.github.com`。
+
+**带真实令牌的副本只供自己使用。** 「文本」卡片里的令牌在编辑器中可见，也会随共享副本导出。请勿为这个副本创建 iCloud 分享链接、导出文件或分享截图。
 
 下载版默认**正式刷新日推歌单**。如果要先只读试跑，在「获取 URL 内容」的 **请求体 → `inputs`** 中把 `dry_run` 设为 `True`、`force` 设为 `False`。收到通知表示 GitHub 已建立运行，可在私有仓库的 **Actions → AM-Daily** 查看结果。
 
@@ -25,7 +27,7 @@
 | `OWNER` · 仓库所有者 | 私有仓库地址 `github.com/OWNER/REPO` 的第一段。可以是你的 GitHub 用户名或组织名。 | **获取 URL 内容 → 顶部 URL**，替换 `/repos/OWNER/REPO/` 里的 `OWNER`。 |
 | `REPO` · 私有仓库名 | 同一地址的第二段，省略 `.git`。 | **获取 URL 内容 → 顶部 URL**，替换同一地址里的 `REPO`。 |
 | 默认分支名 | 私有仓库 **Code** 页默认显示的分支，例如 `main` 或 `rotation`。 | **获取 URL 内容 → 请求体 → `ref`**，类型选**文本**。 |
-| GitHub Fine-grained PAT | 按[下方步骤](#创建-github-访问令牌)创建并存入自己的密码管理器。 | **获取 URL 内容 → 头部 → `Authorization`**。填 `Bearer` 加一个空格，再插入「请求输入」的输出变量。令牌在运行时粘贴。 |
+| GitHub Fine-grained PAT | 按[下方步骤](#创建-github-访问令牌)创建。 | 在个人副本的 **文本** 卡片里填一次。**获取 URL 内容 → 头部 → `Authorization`** 引用这张卡片的输出。 |
 
 Apple Music 的 `APPLE_USER_TOKEN`、`TODAY_PLAYLIST_ID`、`HISTORY_PLAYLIST_ID` 和模型的 `LLM_API_KEY` 都留在私有仓库的 **Actions Secrets**。快捷指令只向 GitHub 提交运行请求。
 
@@ -45,9 +47,9 @@ https://api.github.com/repos/OWNER/REPO/actions/workflows/daily_dj.yml/dispatche
 | --- | --- |
 | `Accept` | `application/vnd.github+json` |
 | `X-GitHub-Api-Version` | `2026-03-10` |
-| `Authorization` | `Bearer ` 后接「请求输入」的输出变量 |
+| `Authorization` | `Bearer ` 后接「文本」卡片的输出变量 |
 
-为避免把令牌保存进快捷指令，在这张卡片上方插入一个 **请求输入** 动作。输入类型选**文本**，提示语填「粘贴 GitHub 访问令牌」，默认答案留空。回到 `Authorization` 的值，先输入 `Bearer` 和一个空格，然后用「选择变量」插入上方动作的输出。每次运行时从密码管理器粘贴令牌。
+在请求卡片上方插入一个 **文本** 动作，在个人副本里粘贴自己的令牌。回到 `Authorization` 的值，先输入 `Bearer` 和一个空格，再用「选择变量」插入上方「文本」的输出。
 
 将**请求体**设为 `JSON`。点「添加新字段」，在顶层添加 `ref`（**文本**）和 `inputs`（**词典**）。点开 `inputs`，添加两项**布尔值**。
 
@@ -90,4 +92,4 @@ https://api.github.com/repos/OWNER/REPO/actions/workflows/daily_dj.yml/dispatche
 
 参见 [GitHub 令牌管理](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)和[工作流接口](https://docs.github.com/en/rest/actions/workflows?apiVersion=2026-03-10#create-a-workflow-dispatch-event)。
 
-要把自己的指令分享成模板，先复制一份，把仓库地址和分支换成 `OWNER/REPO`、`DEFAULT_BRANCH` 占位符，保持只读设置和空白的令牌提示。如果旧分享里写入过真实令牌，请先在 GitHub 撤销，再[停止共享原快捷指令](https://support.apple.com/zh-cn/guide/shortcuts/apdf01f8c054/ios)。
+要生成通用 iCloud 入口，请从上方下载发布版，添加时原样保留 `OWNER/REPO` 和示例分支 `main`，并确认第三张「文本」仍是 `PASTE_YOUR_GITHUB_PAT_HERE`。无需运行。点**共享 → 拷贝 iCloud 链接**。如果旧分享里写入过真实令牌，请先在 GitHub 撤销，再[停止共享原快捷指令](https://support.apple.com/zh-cn/guide/shortcuts/apdf01f8c054/ios)。

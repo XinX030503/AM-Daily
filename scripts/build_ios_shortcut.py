@@ -5,6 +5,8 @@ import plistlib
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
+TOKEN_PLACEHOLDER = "PASTE_YOUR_GITHUB_PAT_HERE"
+
 
 def action_id(name):
     return str(uuid5(NAMESPACE_URL, f"https://github.com/XinX030503/AM-Daily/shortcut/{name}")).upper()
@@ -68,8 +70,8 @@ def build_shortcut():
             CustomOutputName="Default branch",
         ),
         action(
-            "ask", WFAskActionPrompt="粘贴 GitHub 访问令牌 / Paste your GitHub access token",
-            WFInputType="Text", UUID=action_id("token"), CustomOutputName="GitHub token",
+            "gettext", WFTextActionText=TOKEN_PLACEHOLDER,
+            UUID=action_id("token"), CustomOutputName="GitHub token",
         ),
         action(
             "downloadurl",

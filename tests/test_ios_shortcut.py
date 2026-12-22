@@ -1,7 +1,7 @@
 import plistlib
 import unittest
 
-from scripts.build_ios_shortcut import build_shortcut
+from scripts.build_ios_shortcut import TOKEN_PLACEHOLDER, build_shortcut
 
 
 def fields(parameter):
@@ -28,8 +28,10 @@ class ShortcutTests(unittest.TestCase):
         for q in questions:
             self.assertIn(q["ParameterKey"], self.params[q["ActionIndex"]])
 
-    def test_authentication_is_requested_at_runtime(self):
-        self.assertNotIn("WFAskActionDefaultAnswer", self.params[2])
+    def test_authentication_reads_the_personal_copy_without_a_runtime_prompt(self):
+        self.assertEqual(self.actions[2]["WFWorkflowActionIdentifier"], "is.workflow.actions.gettext")
+        self.assertEqual(self.params[2]["WFTextActionText"], TOKEN_PLACEHOLDER)
+        self.assertNotIn("is.workflow.actions.ask", [a["WFWorkflowActionIdentifier"] for a in self.actions])
         request = self.params[3]
         self.assertEqual(request["WFHTTPMethod"], "POST")
         self.assertEqual(request["WFHTTPBodyType"], "JSON")

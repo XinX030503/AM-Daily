@@ -10,7 +10,9 @@ First, [verify your AM-Daily deployment](GUIDE.en.md#4-verify-your-first-deploym
 
 1. Download the file in Safari on your iPhone. Open the download, or open `AM-Daily-Refresh.shortcut` from Downloads in the Files app, and follow the Shortcuts prompts.
 2. Enter your **private repository** as `OWNER/REPO` (for example, `my-account/music-daily`, without `https://github.com/`) and your **default branch** (for example, `main` or `rotation`). You can change either setting later in the first two **Text** actions.
-3. Run the shortcut and paste your own [GitHub fine-grained PAT](#create-a-github-access-token) from your password manager. If iOS asks for network access, check that the destination is `api.github.com`. The shortcut prompts for the token each time and does not save it.
+3. Open the shortcut editor. In the third **Text** action, replace `PASTE_YOUR_GITHUB_PAT_HERE` with your [GitHub fine-grained PAT](#create-a-github-access-token), then tap **Done**. Enter only the token. Subsequent runs use the saved value. Edit it when you renew or replace your token. If iOS asks for network access on the first run, check that the destination is `api.github.com`.
+
+**Keep any copy that contains a real token private.** The token is visible in the editor and included if you share or export that copy. Keep it out of iCloud sharing links, exported files, and screenshots.
 
 The download defaults to a **live refresh of the daily playlist**. For a read-only test, set `dry_run` to `True` and `force` to `False` under **Get Contents of URL → Request Body → `inputs`**. A notification means GitHub created the run. Check **Actions → AM-Daily** in your private repository for the result.
 
@@ -25,7 +27,7 @@ The manual steps below follow the order of the actions in the Shortcuts editor. 
 | `OWNER` · Repository owner | The first part of `github.com/OWNER/REPO`, either your GitHub username or organization. | **Get Contents of URL → URL field**. Replace `OWNER` in `/repos/OWNER/REPO/`. |
 | `REPO` · Private repository name | The second part of the same address, without `.git`. | **Get Contents of URL → URL field**. Replace `REPO` in the same address. |
 | Default branch | The branch shown by default on the private repository's **Code** tab, such as `main` or `rotation`. | **Get Contents of URL → Request Body → `ref`**. Use the **Text** type. |
-| GitHub fine-grained PAT | [Create the token](#create-a-github-access-token) and save it in your password manager. | **Get Contents of URL → Headers → `Authorization`**. Type `Bearer` and a space, then insert the **Ask for Input** variable. Paste the token when the shortcut runs. |
+| GitHub fine-grained PAT | [Create the token](#create-a-github-access-token). | Enter it once in a **Text** action in your personal copy. Reference its output in **Get Contents of URL → Headers → `Authorization`**. |
 
 Keep `APPLE_USER_TOKEN`, `TODAY_PLAYLIST_ID`, `HISTORY_PLAYLIST_ID`, and `LLM_API_KEY` in the private repository's **Actions Secrets**. The shortcut only sends a request to GitHub to start the run.
 
@@ -45,9 +47,9 @@ Expand the action, set **Method** to `POST`, and add these three **Headers**.
 | --- | --- |
 | `Accept` | `application/vnd.github+json` |
 | `X-GitHub-Api-Version` | `2026-03-10` |
-| `Authorization` | `Bearer ` followed by the **Ask for Input** output variable |
+| `Authorization` | `Bearer ` followed by the **Text** action's output |
 
-To keep the token out of the shortcut file, insert an **Ask for Input** action above the request. Choose **Text**, use a prompt like “Paste your GitHub access token,” and leave the default answer empty. In the `Authorization` value, type `Bearer` and a space, then use **Select Variable** to insert that action's output. Paste your token from your password manager each time you run the shortcut.
+Insert a **Text** action above the request and paste the token into that action in your personal copy. In the `Authorization` value, type `Bearer` and a space, then use **Select Variable** to insert the Text action's output.
 
 Set **Request Body** to `JSON`. Add `ref` as **Text** and `inputs` as a **Dictionary** at the top level. Open `inputs` and add two **Boolean** fields.
 
@@ -90,4 +92,4 @@ On GitHub, go to **Profile picture → Settings → Developer settings → Perso
 
 See GitHub's [token management guide](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) and [workflow dispatch reference](https://docs.github.com/en/rest/actions/workflows?apiVersion=2026-03-10#create-a-workflow-dispatch-event).
 
-To share your shortcut as a template, duplicate it, replace your repository and branch with `OWNER/REPO` and `DEFAULT_BRANCH`, and keep the dry-run settings and blank token prompt. If a shared copy contained a real token, revoke the token on GitHub and [stop sharing the original shortcut](https://support.apple.com/guide/shortcuts/share-shortcuts-apdf01f8c054/ios).
+To create a public iCloud link, add a fresh copy of the published download. Leave `OWNER/REPO`, the sample branch `main`, and `PASTE_YOUR_GITHUB_PAT_HERE` in place. There is no need to run it. Select **Share → Copy iCloud Link**. If a shared copy contained a real token, revoke it on GitHub and [stop sharing the original shortcut](https://support.apple.com/guide/shortcuts/share-shortcuts-apdf01f8c054/ios).
