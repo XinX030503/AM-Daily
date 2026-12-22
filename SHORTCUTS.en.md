@@ -2,9 +2,23 @@
 
 English · [简体中文](SHORTCUTS.zh-CN.md)
 
-First, [verify your AM-Daily deployment](GUIDE.en.md#4-verify-your-first-deployment) in your own private repository. The steps below follow the order of the actions in the Shortcuts editor. Enter the repository URL directly in the **Get Contents of URL** action.
+First, [verify your AM-Daily deployment](GUIDE.en.md#4-verify-your-first-deployment) in your own private repository.
 
-## The four details you need
+## Import the shortcut
+
+**[Download AM-Daily-Refresh.shortcut](https://github.com/XinX030503/AM-Daily/raw/refs/heads/rotation/shortcuts/AM-Daily-Refresh.shortcut)**
+
+1. Download the file in Safari on your iPhone. Open the download, or open `AM-Daily-Refresh.shortcut` from Downloads in the Files app, and follow the Shortcuts prompts.
+2. Enter your **private repository** as `OWNER/REPO` (for example, `my-account/music-daily`, without `https://github.com/`) and your **default branch** (for example, `main` or `rotation`). You can change either setting later in the first two **Text** actions.
+3. Run the shortcut and paste your own [GitHub fine-grained PAT](#create-a-github-access-token) from your password manager. If iOS asks for network access, check that the destination is `api.github.com`. The shortcut prompts for the token each time and does not save it.
+
+The download defaults to a **live refresh of the daily playlist**. For a read-only test, set `dry_run` to `True` and `force` to `False` under **Get Contents of URL → Request Body → `inputs`**. A notification means GitHub created the run. Check **Actions → AM-Daily** in your private repository for the result.
+
+## Build the shortcut manually
+
+The manual steps below follow the order of the actions in the Shortcuts editor. Enter the repository URL directly in the **Get Contents of URL** action.
+
+### The four details you need
 
 | Your information | Where to find it | Where to enter it |
 | --- | --- | --- |

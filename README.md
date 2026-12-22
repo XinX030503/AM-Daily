@@ -12,7 +12,7 @@ AM-Daily is a GitHub Actions template that creates a daily playlist based on you
 2. The model proposes 30 candidates for the default 20-track playlist. The selection aims for 12 picks that match your taste, 6 that explore related styles, and 2 that venture further afield.
 3. The workflow checks availability in your Apple Music storefront and filters duplicates and excluded tracks. It confirms the new tracks before removing the old ones. If too few candidates pass, it leaves both playlists unchanged.
 
-To refresh on demand, open **Actions → AM-Daily → Run workflow**, uncheck `dry_run`, and check `force`. Manual runs update only the daily playlist. To refresh from an iPhone, follow the [Shortcuts setup guide](SHORTCUTS.en.md) for your private repository.
+To refresh on demand, open **Actions → AM-Daily → Run workflow**, uncheck `dry_run`, and check `force`. Manual runs update only the daily playlist. On iPhone, [download the signed shortcut](https://github.com/XinX030503/AM-Daily/raw/refs/heads/rotation/shortcuts/AM-Daily-Refresh.shortcut) or follow the [Shortcuts setup guide](SHORTCUTS.en.md).
 
 ## Before deploying
 

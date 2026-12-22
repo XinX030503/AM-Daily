@@ -2,9 +2,23 @@
 
 简体中文 · [English](SHORTCUTS.en.md)
 
-先在自己的私有仓库[完成 AM-Daily 首次部署验证](GUIDE.zh-CN.md#4-新用户首次部署验证)。下面的模板按 iPhone 编辑器里的动作顺序排列。仓库地址直接填在「获取 URL 内容」卡片顶部。
+先在自己的私有仓库[完成 AM-Daily 首次部署验证](GUIDE.zh-CN.md#4-新用户首次部署验证)。
 
-## 只需准备这四项
+## 直接导入
+
+**[下载 AM-Daily-Refresh.shortcut](https://github.com/XinX030503/AM-Daily/raw/refs/heads/rotation/shortcuts/AM-Daily-Refresh.shortcut)**
+
+1. 在 iPhone 的 Safari 下载。点下载项，或在「文件」App 的下载目录中打开 `AM-Daily-Refresh.shortcut`，进入「快捷指令」的添加流程。
+2. 在导入界面填入**私有仓库**（格式为 `OWNER/REPO`，例如 `my-account/music-daily`，省略 `https://github.com/`）和**默认分支**（例如 `main` 或 `rotation`）。之后可以编辑指令顶部的两张「文本」卡片，修改相同的值。
+3. 点运行，从密码管理器粘贴自己的 [GitHub Fine-grained PAT](#创建-github-访问令牌)。如果 iOS 询问是否允许网络连接，确认目标是 `api.github.com`。令牌会在每次运行时询问，模板不会保存它。
+
+下载版默认**正式刷新日推歌单**。如果要先只读试跑，在「获取 URL 内容」的 **请求体 → `inputs`** 中把 `dry_run` 设为 `True`、`force` 设为 `False`。收到通知表示 GitHub 已建立运行，可在私有仓库的 **Actions → AM-Daily** 查看结果。
+
+## 手动搭建
+
+下面按 iPhone 编辑器里的动作顺序说明。手动搭建时，仓库地址直接填在「获取 URL 内容」卡片顶部。
+
+### 只需准备这四项
 
 | 个人信息 | 去哪里找 | 填在哪里 |
 | --- | --- | --- |
