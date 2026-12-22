@@ -709,8 +709,10 @@ class ResumablePlanTests(unittest.TestCase):
             "completed_skip",
         )
 
-        # --force 强制重跑：重新生成计划并执行，历史歌单归档上一次今日歌单
-        forced_cfg = make_config(self.tmp_path, daily_track_count=2, force=True)
+        # --force 手动刷新：重新生成「今日推荐」，保持历史歌单不变
+        forced_cfg = make_config(
+            self.tmp_path, daily_track_count=2, force=True, archive_history=False
+        )
         forced_payload = llm_payload(
             [("怪獣の花唄", "Vaundy", "preference"), ("新曲A", "新艺人A", "adjacent")],
             theme="强制重跑",
@@ -728,7 +730,7 @@ class ResumablePlanTests(unittest.TestCase):
         final_state = json.loads(self.state_path.read_text(encoding="utf-8"))
         self.assertEqual(final_state["last_run"]["theme"], "强制重跑")
         self.assertEqual(
-            [t.catalog_id for t in apple.playlists["history"]], ["101", "201", "202"]
+            [t.catalog_id for t in apple.playlists["history"]], ["101"]
         )
         self.assertEqual(
             [t.catalog_id for t in apple.playlists["today"]], ["203", "204"]

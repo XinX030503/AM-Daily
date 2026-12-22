@@ -2,6 +2,7 @@
 
 import sys
 import tempfile
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def main() -> int:
             )
         )
     with tempfile.TemporaryDirectory(prefix="daily-dj-offline-") as temp:
-        config = make_config(Path(temp), daily_track_count=5)
+        config = make_config(Path(temp), daily_track_count=5, archive_history=False)
         first_llm = FakeLLM(batches[0])
         assert (
             dj.run_pipeline(
@@ -42,13 +43,19 @@ def main() -> int:
         )
         first_ids = [t.catalog_id for t in apple.playlists["today"]]
         assert len(first_ids) == 5
+        assert not apple.playlists["history"]
+        assert dj.has_verified_update(dj.load_state(config.state_path))
         apple.rating_values = dict.fromkeys(first_ids, 1)
         second_llm = FakeLLM(
             payloads=[{"summary": "偏好离线演示中的合成曲目"}, batches[1]]
         )
         assert (
             dj.run_pipeline(
-                config, apple, second_llm, today=date(2030, 1, 2), sleep=lambda _: None
+                replace(config, archive_history=True),
+                apple,
+                second_llm,
+                today=date(2030, 1, 2),
+                sleep=lambda _: None,
             )
             == 0
         )

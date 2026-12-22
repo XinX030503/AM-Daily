@@ -317,6 +317,7 @@ class Config:
     state_path: Path = STATE_FILE
     listener_preferences: str = ""
     llm_fallback: LLMEndpoint | None = None
+    archive_history: bool = False
 
 
 def _env_value(env: Mapping[str, str], name: str, default: str = "") -> str:
@@ -484,6 +485,7 @@ def load_config(
         state_path=STATE_FILE,
         listener_preferences=_env_value(env, "LISTENER_PREFERENCES")[:2000],
         llm_fallback=_load_llm_fallback(env),
+        archive_history=_env_bool(env, "DAILY_DJ_SCHEDULED"),
     )
 
 
@@ -2516,6 +2518,8 @@ def empty_state() -> dict[str, Any]:
         # ===== P0 可恢复更新记录 / P1 反馈来源 =====
         "pending_update": None,
         "last_completed_update": None,
+        "last_scheduled_date": None,
+        "deferred_archive_tracks": [],
         "permanent_blacklist_sources": {},
     }
 
@@ -2709,6 +2713,17 @@ def _normalize_plan_original_track(item: Any) -> dict[str, str] | None:
     }
 
 
+def _normalize_track_snapshot(value: Any, field_name: str) -> list[dict[str, str]]:
+    if not isinstance(value, list):
+        raise DailyDJError(f"state.json 的 {field_name} 缺失或不是数组")
+    tracks = [
+        track for item in value if (track := _normalize_plan_original_track(item))
+    ]
+    if len(tracks) != len(value):
+        raise DailyDJError(f"state.json 的 {field_name} 存在无效条目，已中止")
+    return tracks
+
+
 def _normalize_pending_update(value: Any) -> dict[str, Any] | None:
     if value is None:
         return None
@@ -2729,18 +2744,16 @@ def _normalize_pending_update(value: Any) -> dict[str, Any] | None:
         raise DailyDJError(
             "state.json 的 pending_update.target_tracks 存在无效条目，已中止"
         )
-    raw_originals = value.get("original_tracks")
-    if not isinstance(raw_originals, list):
-        raise DailyDJError(
-            "state.json 的 pending_update.original_tracks 缺失或不是数组"
-        )
-    originals = [
-        t for t in (_normalize_plan_original_track(i) for i in raw_originals) if t
-    ]
-    if len(originals) != len(raw_originals):
-        raise DailyDJError(
-            "state.json 的 pending_update.original_tracks 存在无效条目，已中止"
-        )
+    originals = _normalize_track_snapshot(
+        value.get("original_tracks"), "pending_update.original_tracks"
+    )
+    archive_history = value.get("archive_history", True)
+    if not isinstance(archive_history, bool):
+        raise DailyDJError("state.json 的 pending_update.archive_history 必须是布尔值")
+    archive_tracks = _normalize_track_snapshot(
+        value.get("archive_tracks", originals if archive_history else []),
+        "pending_update.archive_tracks",
+    )
     theme = clean_single_line(value.get("theme"))
     intro = clean_single_line(value.get("intro"))
     description = clean_single_line(
@@ -2779,6 +2792,8 @@ def _normalize_pending_update(value: Any) -> dict[str, Any] | None:
         "description": description,
         "target_tracks": targets,
         "original_tracks": originals,
+        "archive_history": archive_history,
+        "archive_tracks": archive_tracks,
         "quota_counts": quota,
         "category_counts": actual,
         "degraded": degraded,
@@ -2853,6 +2868,9 @@ def load_state(path: Path) -> dict[str, Any]:
         if isinstance(value, dict)
     }
     state["history"] = [entry for entry in history_raw if isinstance(entry, dict)]
+    state["deferred_archive_tracks"] = _normalize_track_snapshot(
+        raw.get("deferred_archive_tracks", []), "deferred_archive_tracks"
+    )
     state["last_run"] = (
         raw.get("last_run") if isinstance(raw.get("last_run"), dict) else None
     )
@@ -2871,6 +2889,9 @@ def load_state(path: Path) -> dict[str, Any]:
     state["last_completed_update"] = _normalize_last_completed_update(
         raw.get("last_completed_update")
     )
+    previous = state["last_completed_update"] or state["last_run"] or {}
+    scheduled_date = parse_iso_date(raw.get("last_scheduled_date", previous.get("date")))
+    state["last_scheduled_date"] = scheduled_date.isoformat() if scheduled_date else None
     state["permanent_blacklist_sources"] = _normalize_permanent_blacklist_sources(
         raw.get("permanent_blacklist_sources")
     )
@@ -4337,12 +4358,16 @@ def build_update_plan(
     original_tracks: Sequence[LibraryTrack],
     report: SelectionReport | None,
     degraded: Sequence[str],
+    archive_history: bool,
+    archive_tracks: Sequence[Mapping[str, str]],
 ) -> dict[str, Any]:
     now_iso = _plan_now_iso()
     description = format_playlist_description(run_date, theme, intro)
     plan: dict[str, Any] = {
         "plan_id": f"{run_date.isoformat()}-{uuid.uuid4().hex[:8]}",
         "date": run_date.isoformat(),
+        "archive_history": archive_history,
+        "archive_tracks": [dict(track) for track in archive_tracks],
         "theme": theme,
         "intro": intro,
         "description": description,
@@ -4389,11 +4414,15 @@ def plan_date_of(plan: Mapping[str, Any]) -> date:
     return plan_date
 
 
-def is_completed_for_date(state: Mapping[str, Any], day: date) -> bool:
-    """同一天是否已完成更新。旧版 state 没有 last_completed_update 时兼容回退到 last_run.date。"""
+def is_completed_for_date(
+    state: Mapping[str, Any], day: date, *, scheduled: bool = False
+) -> bool:
+    """分别检查当天定时更新和最近一次歌单更新的完成记录。"""
     if state.get("pending_update"):
         return False
     day_iso = day.isoformat()
+    if scheduled:
+        return state.get("last_scheduled_date") == day_iso
     completed = state.get("last_completed_update")
     if isinstance(completed, Mapping) and completed.get("date") == day_iso:
         return True
@@ -4401,9 +4430,11 @@ def is_completed_for_date(state: Mapping[str, Any], day: date) -> bool:
     return isinstance(last_run, Mapping) and last_run.get("date") == day_iso
 
 
-def _library_tracks_from_plan(plan: Mapping[str, Any]) -> list[LibraryTrack]:
+def _library_tracks_from_plan(
+    plan: Mapping[str, Any], field_name: str
+) -> list[LibraryTrack]:
     tracks: list[LibraryTrack] = []
-    for raw in plan.get("original_tracks", []):
+    for raw in plan.get(field_name, []):
         if not isinstance(raw, Mapping):
             continue
         tracks.append(
@@ -4416,6 +4447,34 @@ def _library_tracks_from_plan(plan: Mapping[str, Any]) -> list[LibraryTrack]:
             )
         )
     return tracks
+
+
+def _archive_snapshot(
+    state: Mapping[str, Any], original_tracks: Sequence[LibraryTrack], run_date: date
+) -> list[dict[str, str]]:
+    tracks = list(state["deferred_archive_tracks"])
+    # 手动刷新即使发生在定时运行前，也只保留跨日旧歌，避免当天的中间版本进入历史。
+    previous = state.get("last_completed_update") or state.get("last_run") or {}
+    if previous.get("date") != run_date.isoformat():
+        tracks.extend(
+            {
+                "library_id": track.library_id,
+                "catalog_id": track.catalog_id,
+                "title": track.title,
+                "artist": track.artist,
+                "album": track.album,
+            }
+            for track in original_tracks
+        )
+    unique = {}
+    for track in tracks:
+        key = (
+            ("catalog", track["catalog_id"])
+            if track["catalog_id"]
+            else ("library", track["library_id"])
+        )
+        unique.setdefault(key, track)
+    return list(unique.values())
 
 
 def _catalog_counter(tracks: Iterable[LibraryTrack]) -> Counter[str]:
@@ -4504,7 +4563,7 @@ def apply_update_plan(
 ) -> PlanApplyResult:
     """幂等执行已持久化的更新计划。
 
-    顺序：归档计划中保存的旧歌快照 -> 清理历史 -> 追加缺失新歌并回读 -> 核对可安全移除旧歌 ->
+    顺序：定时计划归档旧歌快照并清理历史 -> 追加缺失新歌并回读 -> 核对可安全移除旧歌 ->
     移除旧歌并回读确认 -> 更新简介 -> 更新 state（由调用方原子落盘）。
     任何不确定情况都在删除旧歌前中止，并让 pending_update 保持待恢复状态。
     """
@@ -4530,37 +4589,42 @@ def apply_update_plan(
                 f"已停止删除旧歌并保留恢复计划：{redact(str(exc))}"
             ) from None
 
-    # 1. 归档：只使用计划中保存的旧歌快照，绝不重新读取今日歌单来猜测旧歌
-    original_tracks = _library_tracks_from_plan(plan)
-    try:
-        existing_history = apple.get_library_playlist_tracks(history_playlist_id)
-        archive_stats = archive_yesterday_tracks(
-            apple,
-            state,
-            yesterday_tracks=original_tracks,
-            existing_history_tracks=existing_history,
-            history_playlist_id=history_playlist_id,
-            today=today,
-            safe_append=True,
-            plan=plan,
-            sleep=sleep,
-            persist_intent=persist_intent,
-        )
-        expired_entries = prune_history_state(state, today, history_retention_days)
-        history_deleted = cleanup_expired_history(
-            apple,
-            state,
-            expired_entries=expired_entries,
-            history_playlist_id=history_playlist_id,
-            history_retention_days=history_retention_days,
-        )
-    except PlanApplyError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - 归档/清理失败时今日歌单尚未改动
-        raise PlanApplyError(
-            f"归档旧歌或清理「近7天日推」失败（{type(exc).__name__}），「今日推荐」尚未改动，"
-            f"更新计划保持待恢复：{redact(str(exc))}"
-        ) from None
+    # 1. 仅定时计划读取、追加或清理「近7天日推」，归档来源固定为保存的旧歌快照。
+    archive_history = plan["archive_history"]
+    archived = history_deleted = 0
+    if archive_history:
+        try:
+            existing_history = apple.get_library_playlist_tracks(history_playlist_id)
+            archive_stats = archive_yesterday_tracks(
+                apple,
+                state,
+                yesterday_tracks=_library_tracks_from_plan(plan, "archive_tracks"),
+                existing_history_tracks=existing_history,
+                history_playlist_id=history_playlist_id,
+                today=today,
+                safe_append=True,
+                plan=plan,
+                sleep=sleep,
+                persist_intent=persist_intent,
+            )
+            archived = archive_stats["archived"]
+            expired_entries = prune_history_state(state, today, history_retention_days)
+            history_deleted = cleanup_expired_history(
+                apple,
+                state,
+                expired_entries=expired_entries,
+                history_playlist_id=history_playlist_id,
+                history_retention_days=history_retention_days,
+            )
+        except PlanApplyError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - 归档/清理失败时今日歌单尚未改动
+            raise PlanApplyError(
+                f"归档旧歌或清理「近7天日推」失败（{type(exc).__name__}），「今日推荐」尚未改动，"
+                f"更新计划保持待恢复：{redact(str(exc))}"
+            ) from None
+    else:
+        logger.info("刷新AM日推：仅更新「今日推荐」，跳过「近7天日推」归档和清理")
 
     # 2. 追加缺失的新歌：POST 前必须先持久化“可能写入的 ID + plan_id”，再做有上限只读确认
     #    - 已经发出且结果不确定的批次（append_ambiguous）后续只做只读确认，绝不自动重发；
@@ -4785,20 +4849,25 @@ def apply_update_plan(
         "category_counts": category_counts,
         "plan_id": plan_id,
     }
+    if archive_history:
+        state["last_scheduled_date"] = plan_date_iso
+        state["deferred_archive_tracks"] = []
+    else:
+        state["deferred_archive_tracks"] = plan["archive_tracks"]
     state["pending_update"] = None
     state["version"] = 1
     logger.info(
         "state 更新：清理推荐黑名单过期记录 %s 条，写入推荐 %s 首，「近7天日推」归档 %s 首，清理超期 %s 首",
         pruned_ledger,
         len(target_tracks),
-        archive_stats["archived"],
+        archived,
         history_deleted,
     )
     return PlanApplyResult(
         plan_id=plan_id,
         plan_date=plan_date_iso,
         description=description,
-        archived=archive_stats["archived"],
+        archived=archived,
         history_deleted=history_deleted,
         track_count=len(target_tracks),
         category_counts=category_counts,
@@ -5008,6 +5077,7 @@ def render_run_summary(
         "recovered": "未完成计划已在恢复阶段执行并完成回读核对",
         "recovered_completed": "未完成计划已恢复完成，今日无需新计划",
         "recovery_required": "存在未完成计划，等待恢复阶段执行（prepare 未写入 Apple Music）",
+        "scheduled_recovery_required": "刷新AM日推已停止，等待定时任务恢复未完成的计划",
         "completed_skip": "今日已完成，同日重复运行跳过",
         "applied": "已执行并完成回读核对",
         "apply_failed": "执行中断，恢复计划保留待续跑",
@@ -5058,6 +5128,8 @@ def render_run_summary(
 
     if summary.get("apple_verified") is True:
         apple_status = "已确认（回读与更新计划一致）"
+    elif action == "scheduled_recovery_required":
+        apple_status = "未执行（手动刷新不会改动近7天日推）"
     elif action == "completed_skip":
         apple_status = "跳过（同日已完成，未重复写入）"
     elif git_plan_status == "failed":
@@ -5545,7 +5617,9 @@ def prepare_update(
         )
         return 0
 
-    if not config.force and is_completed_for_date(state, run_date):
+    if not config.force and is_completed_for_date(
+        state, run_date, scheduled=config.archive_history
+    ):
         if existing_summary.get("action") == "recovered":
             logger.info(
                 "今日（%s）计划已在恢复阶段完成并落盘，无需重新选歌或生成新计划",
@@ -5622,6 +5696,8 @@ def prepare_update(
         original_tracks=original_tracks,
         report=report,
         degraded=analysis["degraded"],
+        archive_history=config.archive_history,
+        archive_tracks=_archive_snapshot(state, original_tracks, run_date),
     )
     state["pending_update"] = plan
     save_state(config.state_path, state)
@@ -5662,6 +5738,17 @@ def _make_intent_persister(
     return persist
 
 
+def _require_compatible_update(config: Config, plan: Mapping[str, Any]) -> None:
+    if plan["archive_history"] and not config.archive_history:
+        update_summary_file(
+            {**_plan_summary_fields(plan), "action": "scheduled_recovery_required"}
+        )
+        raise DailyDJError(
+            "存在尚未完成的定时更新计划，刷新AM日推已停止。"
+            "请等下一次定时运行恢复该计划，手动刷新不会改动「近7天日推」。"
+        )
+
+
 def recover_pending_update(
     config: Config,
     apple: AppleAdapter,
@@ -5683,6 +5770,7 @@ def recover_pending_update(
     if not plan:
         logger.info("恢复阶段：没有待恢复的 pending_update，无需执行恢复")
         return 0
+    _require_compatible_update(config, plan)
     pending_date = plan_date_of(plan)
     stale_recovered = pending_date != run_date
     if stale_recovered:
@@ -5783,7 +5871,7 @@ def apply_pending_update(
     state = load_state(config.state_path)
     plan = state.get("pending_update")
     if not plan:
-        if is_completed_for_date(state, run_date):
+        if is_completed_for_date(state, run_date, scheduled=config.archive_history):
             logger.info(
                 "今日（%s）更新已完成，无需重复执行 apply", run_date.isoformat()
             )
@@ -5791,6 +5879,7 @@ def apply_pending_update(
         raise DailyDJError(
             "没有待执行的更新计划（请先运行 --prepare 生成并持久化计划）"
         )
+    _require_compatible_update(config, plan)
     pending_date = plan_date_of(plan)
     if pending_date != run_date:
         logger.warning(
@@ -6007,7 +6096,7 @@ def persist_state_to_remote(
 
 
 def has_verified_update(state: Mapping[str, Any]) -> bool:
-    """Only completed, read-back-verified rotations can enable the schedule."""
+    """Only completed, read-back-verified updates can enable the schedule."""
     completed = state.get("last_completed_update")
     if not isinstance(completed, Mapping):
         return False

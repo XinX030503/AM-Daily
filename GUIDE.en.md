@@ -120,11 +120,15 @@ With a backup configured, each API retries temporary errors such as 429 and 503 
 
 The default time is 21:23 UTC, 06:23 the following day in Tokyo and 05:23 the following day in Beijing and Hong Kong. GitHub may start scheduled runs late. `APP_TIMEZONE` changes the business date. To change the trigger time, edit `on.schedule` in the [workflow](.github/workflows/daily_dj.yml). Before the first successful live run, a scheduled event may appear in Actions and report that it skipped playlist updates.
 
-If a live run stops because an append could not be confirmed, keep `pending_update` and the playlists as they are. Review the logs and run again in live mode. The workflow syncs the recovery plan from the default branch and checks Apple Music before sending another write. Do not clear the recovery plan or remove tracks while that readback is pending.
+If a live run stops because an append could not be confirmed, keep `pending_update` and the playlists as they are, and review the logs. You can resume a manual plan manually. A scheduled plan resumes on the next scheduled run. The workflow checks Apple Music before sending another write. Leave the recovery plan and tracks in place while that readback is pending.
 
 `state.json` holds recommendation history, feedback, taste preferences, and recovery data. Older Git commits may still contain that information after you clear the current file. Keep the repository private and share the blank template.
 
 ## 5. Offline demo and everyday use
+
+**Refresh on demand.** Open **Actions → AM-Daily → Run workflow**, select the default branch, uncheck `dry_run`, and check `force`. Existing shortcuts can keep sending `dry_run: false` and `force: true`. Manual runs update only the daily playlist. Scheduled runs archive previous picks and remove expired tracks. If you refresh before the scheduled run, the previous day's picks are saved for that run to archive.
+
+Existing private copies need to bring in the template update separately. Before upgrading, let the old workflow finish any pending plan and keep the private copy's own `state.json`.
 
 Install Git and Python 3.12, then use the [README commands](README.md#try-it-offline). The demo uses two days of fictional playlists and temporary state. It needs no account or API quota. A `PASS` result confirms the selection, archiving, and taste profile stages worked.
 

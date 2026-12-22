@@ -12,7 +12,7 @@ on:
         default: true
         type: boolean
       force:
-        description: "强制重跑：同一天已完成更新时，忽略完成标记重新生成并执行（dry-run 时无效）"
+        description: "刷新AM日推：同一天已完成时也重新生成，只更新「今日推荐」（dry-run 时无效）"
         required: false
         default: false
         type: boolean
@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 30
     env:
       PYTHONUNBUFFERED: "1"
+      DAILY_DJ_SCHEDULED: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
       # 权威状态来源分支：同步、恢复、计划保存、最终推送全部使用同一个分支
       STATE_BRANCH: ${{ github.ref_name }}
       # 仅用于本次 runner 的运行摘要，不是恢复记录；恢复记录保存在 state.json 的 pending_update 中
@@ -138,7 +139,7 @@ jobs:
           FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.force == true && 'true' || 'false' }}
         run: |
           if [ "$FORCE_RUN" = "true" ]; then
-            echo ">>> 强制重跑已开启：忽略同日完成标记"
+            echo ">>> 刷新AM日推：忽略同日完成标记，只更新「今日推荐」"
             python daily_dj.py --prepare --force
           else
             python daily_dj.py --prepare

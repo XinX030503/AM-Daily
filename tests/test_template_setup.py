@@ -114,6 +114,10 @@ class TemplateTests(unittest.TestCase):
                 condition,
             )
         self.assertLess(workflow.index("default: true"), workflow.index("      force:"))
+        self.assertIn(
+            "DAILY_DJ_SCHEDULED: ${{ github.event_name == 'schedule' && 'true' || 'false' }}",
+            workflow,
+        )
         self.assertIn("--apply --persist-remote", workflow)
         self.assertIn("--recover --persist-remote", workflow)
         self.assertIn("secrets.LISTENER_PREFERENCES", workflow)

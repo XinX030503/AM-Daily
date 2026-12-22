@@ -76,6 +76,7 @@ def make_config(tmp: Path, **overrides: Any) -> dj.Config:
         "app_timezone": "Asia/Tokyo",
         "allow_instrumental": False,
         "dry_run": False,
+        "archive_history": True,
         "state_path": tmp / "state.json",
     }
     values.update(overrides)
