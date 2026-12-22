@@ -56,9 +56,10 @@ Requires Git and Python 3.12. The demo uses synthetic data and temporary state, 
 ```sh
 git clone https://github.com/XinX030503/AM-Daily.git AM-Daily
 cd AM-Daily
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 python scripts/demo.py
 python -m unittest discover -s tests
+python -m ruff check
 ```
 
 Use `python scripts/configure.py` for optional local setup. It creates an ignored `.env`, leaves credentials blank, and does not upload anything.

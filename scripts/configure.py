@@ -38,7 +38,9 @@ def main() -> int:
             "us": "America/Los_Angeles",
         }.get(region, "UTC")
         zone = ask("Time zone", tz_default, is_timezone)
-        valid_id = lambda v: not v or bool(re.fullmatch(r"p\.[A-Za-z0-9._-]+", v))
+        def valid_id(value: str) -> bool:
+            return not value or bool(re.fullmatch(r"p\.[A-Za-z0-9._-]+", value))
+
         today = ask("Daily playlist library ID (Enter to skip)", "", valid_id)
         history = ask(
             "Archive playlist library ID (Enter to skip)",

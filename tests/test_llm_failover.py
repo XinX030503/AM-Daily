@@ -3,10 +3,9 @@ import unittest
 from unittest import mock
 
 import httpx
-
-import daily_dj as dj
 from test_daily_dj import base_env
 
+import daily_dj as dj
 
 HTTP_CLIENT = httpx.Client
 BACKUP = {

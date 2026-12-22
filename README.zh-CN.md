@@ -56,9 +56,10 @@ AM-Daily 是一个 GitHub Actions 模板。它根据你的听歌习惯生成日�
 ```sh
 git clone https://github.com/XinX030503/AM-Daily.git AM-Daily
 cd AM-Daily
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 python scripts/demo.py
 python -m unittest discover -s tests
+python -m ruff check
 ```
 
 如需配置本地运行，可用 `python scripts/configure.py` 创建被 Git 忽略的 `.env`。工具会留空凭据，也不会上传内容。

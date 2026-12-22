@@ -3,7 +3,6 @@ from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import daily_dj as dj
 from test_daily_dj import (
     FakeApple,
     FakeLLM,
@@ -13,6 +12,8 @@ from test_daily_dj import (
     llm_payload,
     make_config,
 )
+
+import daily_dj as dj
 
 
 def no_sleep(_):

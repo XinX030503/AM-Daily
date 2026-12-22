@@ -28,17 +28,13 @@ def main() -> int:
             apple.search_results[(title, artist)] = [catalog_song(cid, title, artist)]
             batch.append((title, artist, category))
         batches.append(
-            llm_payload(
-                batch, theme=f"离线演示第{day}天", intro="模拟数据，未访问外部服务"
-            )
+            llm_payload(batch, theme=f"离线演示第{day}天", intro="模拟数据，未访问外部服务")
         )
     with tempfile.TemporaryDirectory(prefix="daily-dj-offline-") as temp:
         config = make_config(Path(temp), daily_track_count=5, archive_history=False)
         first_llm = FakeLLM(batches[0])
         assert (
-            dj.run_pipeline(
-                config, apple, first_llm, today=date(2030, 1, 1), sleep=lambda _: None
-            )
+            dj.run_pipeline(config, apple, first_llm, today=date(2030, 1, 1), sleep=lambda _: None)
             == 0
         )
         first_ids = [t.catalog_id for t in apple.playlists["today"]]
@@ -46,9 +42,7 @@ def main() -> int:
         assert not apple.playlists["history"]
         assert dj.has_verified_update(dj.load_state(config.state_path))
         apple.rating_values = dict.fromkeys(first_ids, 1)
-        second_llm = FakeLLM(
-            payloads=[{"summary": "偏好离线演示中的合成曲目"}, batches[1]]
-        )
+        second_llm = FakeLLM(payloads=[{"summary": "偏好离线演示中的合成曲目"}, batches[1]])
         assert (
             dj.run_pipeline(
                 replace(config, archive_history=True),
@@ -65,9 +59,7 @@ def main() -> int:
         assert state["pending_update"] is None
         assert state["taste_profile"]["summary"]
         assert state["taste_profile"]["summary"] in second_llm.calls[1][1]
-    print(
-        "PASS: day 2 archived day 1, replaced the daily playlist, and used learned preferences."
-    )
+    print("PASS: day 2 archived day 1, replaced the daily playlist, and used learned preferences.")
     print("No network calls or changes to the repository state.")
     return 0
 

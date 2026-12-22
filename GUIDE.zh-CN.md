@@ -89,8 +89,9 @@ git push -u origin HEAD
 | `DAILY_TRACK_COUNT` | 仓库 Variable | `20` |
 | `HISTORY_RETENTION_DAYS` | 仓库 Variable | `7` |
 | `DEDUPE_DAYS` | 仓库 Variable | `30` |
+| `ARTIST_COOLDOWN_DAYS` | 仓库 Variable | `0`（关闭）。设为正整数可排除前 N 个日历日推荐过的艺人。 |
 | `LLM_TEMPERATURE` | 仓库 Variable | `0.85`。模型不支持时设 `none`。 |
-| `ALLOW_INSTRUMENTAL` | 仓库 Variable | `false`。希望允许纯音乐时设 `true`。 |
+| `ALLOW_INSTRUMENTAL` | 仓库 Variable | `false`。设为 `true` 可允许纯音乐和伴奏，仍过滤翻唱、卡拉 OK、TV Size 和音乐盒版本。 |
 
 本地运行可用 `python scripts/configure.py` 生成被 Git 忽略的 `.env`。它只填写非密钥设置，并保留已有文件。也可手动复制 [`.env.example`](.env.example)。本地文件与 GitHub 设置分别维护，修改 `.env` 不会同步到 Actions。
 
@@ -135,18 +136,18 @@ git push -u origin HEAD
 
 ### 手动更改歌单生成提示词
 
-1. 在自己的私有仓库打开 **Code → 根目录 → [`daily_dj.py`](daily_dj.py)**，点击铅笔图标进入编辑。
-2. 搜索 [`build_system_prompt()`](daily_dj.py#L1662) 修改选歌规则、语言要求和主题文案。想改每天送给模型的内容，例如最近播放、反馈或排重列表，则编辑 [`build_user_prompt()`](daily_dj.py#L1763)。保留程序需要的 JSON 字段 `theme`、`intro`、`recommendations`。
+1. 在自己的私有仓库打开 **Code → [`am_daily/prompts.py`](am_daily/prompts.py)**，点击铅笔图标进入编辑。
+2. 搜索 [`build_system_prompt()`](am_daily/prompts.py) 修改选歌规则、语言要求和主题文案。想改每天送给模型的内容，例如最近播放、反馈或排重列表，则编辑 [`build_user_prompt()`](am_daily/prompts.py)。保留程序需要的 JSON 字段 `theme`、`intro`、`recommendations`。
 3. 把改动提交或合并到默认分支，再到 **Actions → AM-Daily → Run workflow**，保持 `dry_run` 勾选，检查推荐结果和有效曲目数。
 
 如果只想加一句偏好，例如「最近想多听女声 City Pop，少推现场版」，可直接到 **Settings → Secrets and variables → Actions → Secrets** 新增或更新 `LISTENER_PREFERENCES`，无需编辑代码。
 
 | 想调整什么 | 项目路径或设置 |
 | --- | --- |
-| 选歌规则、语言和文案 | [`daily_dj.py`](daily_dj.py) 的 `build_system_prompt()` |
-| 听歌、反馈、排重和用户偏好上下文 | [`daily_dj.py`](daily_dj.py) 的 `build_user_prompt()` |
-| 选歌配比及补选 | [`daily_dj.py`](daily_dj.py) 的 `allocate_categories()` 和 `build_top_up_addendum()`，默认 60/30/10 |
-| 品味画像 | [`daily_dj.py`](daily_dj.py) 的 `build_taste_profile_prompts()`。首次门槛为 5 条反馈，之后每累计 15 次变化更新。 |
+| 选歌规则、语言和文案 | [`am_daily/prompts.py`](am_daily/prompts.py) 的 `build_system_prompt()` |
+| 听歌、反馈、排重和用户偏好上下文 | [`am_daily/prompts.py`](am_daily/prompts.py) 的 `build_user_prompt()` |
+| 选歌配比及补选 | [`am_daily/prompts.py`](am_daily/prompts.py) 的 `allocate_categories()` 和 `build_top_up_addendum()`，默认 60/30/10 |
+| 品味画像 | [`am_daily/feedback.py`](am_daily/feedback.py) 的 `build_taste_profile_prompts()`。首次门槛为 5 条反馈，之后每累计 15 次变化更新。 |
 | 模型、区服与日推时间 | 本指南第 3 节的 GitHub 设置和工作流中的 `on.schedule` |
 
 [Apple 接入契约](APPLE-ADAPTER.md) · [开源致谢](ACKNOWLEDGEMENTS.md)

@@ -87,8 +87,9 @@ The workflow already reads the four required secrets. The bundled adapter loads 
 | `DAILY_TRACK_COUNT` | Repository variable | `20` |
 | `HISTORY_RETENTION_DAYS` | Repository variable | `7` |
 | `DEDUPE_DAYS` | Repository variable | `30` |
+| `ARTIST_COOLDOWN_DAYS` | Repository variable | `0` (off). Set a positive integer to skip artists recommended within the preceding N calendar days. |
 | `LLM_TEMPERATURE` | Repository variable | `0.85`. Use `none` for a model that does not accept temperature. |
-| `ALLOW_INSTRUMENTAL` | Repository variable | `false`. Use `true` to allow instrumental tracks. |
+| `ALLOW_INSTRUMENTAL` | Repository variable | `false`. Use `true` to allow instrumental and backing tracks. Covers, karaoke, TV Size, and music-box versions are still excluded. |
 
 For local use, run `python scripts/configure.py` to create an ignored `.env` with non-secret values or copy [`.env.example`](.env.example). The helper preserves an existing `.env`. Local settings do not sync to Actions.
 
@@ -133,18 +134,18 @@ Favoriting or adding a song to your library provides positive feedback. An expli
 
 ### Edit the playlist prompt
 
-1. In your private repository, open **Code** and select [`daily_dj.py`](daily_dj.py) at the repository root. Click the pencil icon to edit it.
-2. Find [`build_system_prompt()`](daily_dj.py#L1662) to change selection rules, language requirements, and playlist copy. Edit [`build_user_prompt()`](daily_dj.py#L1763) to change the daily listening history, feedback, and exclusions sent to the model. Keep the expected JSON fields `theme`, `intro`, and `recommendations`.
+1. In your private repository, open **Code** and select [`am_daily/prompts.py`](am_daily/prompts.py). Click the pencil icon to edit it.
+2. Find [`build_system_prompt()`](am_daily/prompts.py) to change selection rules, language requirements, and playlist copy. Edit [`build_user_prompt()`](am_daily/prompts.py) to change the daily listening history, feedback, and exclusions sent to the model. Keep the expected JSON fields `theme`, `intro`, and `recommendations`.
 3. Commit or merge the change to the default branch. Open **Actions → AM-Daily → Run workflow**, leave `dry_run` checked, and review the picks and track count.
 
 For a simple preference such as “more City Pop with female vocals and fewer live versions,” add or update the `LISTENER_PREFERENCES` secret under **Settings → Secrets and variables → Actions → Secrets**. No code changes are needed.
 
 | What to change | Project file or setting |
 | --- | --- |
-| Selection rules, languages, and copy | `build_system_prompt()` in [`daily_dj.py`](daily_dj.py) |
-| Listening, feedback, deduplication and user preferences | `build_user_prompt()` in [`daily_dj.py`](daily_dj.py) |
-| Selection ratios and top-up picks | `allocate_categories()` and `build_top_up_addendum()` in [`daily_dj.py`](daily_dj.py). Default ratio is 60/30/10. |
-| Taste profile | `build_taste_profile_prompts()` in [`daily_dj.py`](daily_dj.py). The first summary needs five feedback entries, with another refresh after each 15 changes. |
+| Selection rules, languages, and copy | `build_system_prompt()` in [`am_daily/prompts.py`](am_daily/prompts.py) |
+| Listening, feedback, deduplication and user preferences | `build_user_prompt()` in [`am_daily/prompts.py`](am_daily/prompts.py) |
+| Selection ratios and top-up picks | `allocate_categories()` and `build_top_up_addendum()` in [`am_daily/prompts.py`](am_daily/prompts.py). Default ratio is 60/30/10. |
+| Taste profile | `build_taste_profile_prompts()` in [`am_daily/feedback.py`](am_daily/feedback.py). The first summary needs five feedback entries, with another refresh after each 15 changes. |
 | Model, storefront, and schedule | Section 3 and the workflow's `on.schedule` |
 
 [Apple adapter notes](APPLE-ADAPTER.md) · [Open-source acknowledgements](ACKNOWLEDGEMENTS.md)
