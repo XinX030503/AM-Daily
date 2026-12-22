@@ -410,7 +410,7 @@ class PrePostRemoteIntentTests(unittest.TestCase):
                     sleep=lambda _: None,
                     remote_persist=True,
                 )
-            self.assertIn("绝不重发", str(ctx1.exception))
+            self.assertIn("暂不重发", str(ctx1.exception))
             # 两次 POST（历史归档 + 今日追加）前，远端均已保存对应意图
             self.assertEqual([c[0] for c in hook_calls], ["history", "today"])
             self.assertEqual(hook_calls[0][2:4], ([], ["101"]))
@@ -527,7 +527,7 @@ class PrePostRemoteIntentTests(unittest.TestCase):
                     remote_persist=True,
                 )
             self.assertIn("近7天日推", str(ctx1.exception))
-            self.assertIn("绝不重发", str(ctx1.exception))
+            self.assertIn("暂不重发", str(ctx1.exception))
             # 发历史归档 POST 前，远端已保存 archive_ambiguous=["101"] 与原 plan_id
             self.assertEqual(hook_calls, [("history", ["101"], [])])
             # Runner1：历史 POST 已生效但回读报错；今日歌单完全未动、未发今日 POST、未删旧歌

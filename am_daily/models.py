@@ -205,6 +205,7 @@ class SelectionReport:
     top_up_used: bool = False
     top_up_requested: dict[str, int] = field(default_factory=dict)
     top_up_degraded: str = ""
+    search_errors: int = 0
     fallback_used: bool = False
     fallback_added: dict[str, int] = field(default_factory=dict)
 

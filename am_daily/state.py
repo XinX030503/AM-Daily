@@ -325,6 +325,7 @@ def _normalize_pending_update(value: Any) -> dict[str, Any] | None:
         "append_ambiguous": _str_list(value.get("append_ambiguous")),
         "archive_ambiguous": _str_list(value.get("archive_ambiguous")),
         "ambiguous_at": str(value.get("ambiguous_at") or "").strip(),
+        "resent": _str_list(value.get("resent")),
     }
 
 

@@ -100,6 +100,14 @@ PLAN_APPEND_MAX_ROUNDS = 3
 PLAN_REMOVE_MAX_ROUNDS = 3
 
 
+# 结果不确定的追加超过该时长后仍读不到，即可认定当时未写入并补发（每日定时间隔约 24 小时）
+AMBIGUOUS_RESEND_AFTER_HOURS = 12
+
+
+# 单首搜索出错只跳过该候选；连续出错达到该次数说明接口整体不可用，直接中止
+MAX_CONSECUTIVE_SEARCH_ERRORS = 3
+
+
 TOP_UP_BUFFER_PER_CATEGORY = 3
 
 

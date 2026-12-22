@@ -215,6 +215,7 @@ from am_daily.pipeline import (
     _prepare_summary_base as _prepare_summary_base,
     _require_compatible_update as _require_compatible_update,
     apply_pending_update as apply_pending_update,
+    discard_pending_update as discard_pending_update,
     prepare_update as prepare_update,
     recover_pending_update as recover_pending_update,
     run_dry_pipeline as run_dry_pipeline,

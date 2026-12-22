@@ -34,6 +34,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="正式流程第一步：从 STATE_BRANCH 指定的远端分支校验最新 state.json，并仅以快进方式把工作区对齐到该远端提交；失败即中止",
     )
     group.add_argument(
+        "--discard-pending",
+        action="store_true",
+        help="放弃无法恢复的 pending_update：只修改 state.json，不访问 Apple Music；没有待恢复计划时安全跳过",
+    )
+    group.add_argument(
         "--recover",
         action="store_true",
         help="恢复阶段：幂等执行已持久化的 pending_update（同日或跨日）并立即落盘恢复结果；没有待恢复计划时安全跳过",
@@ -83,6 +88,12 @@ def run_cli(argv: Sequence[str] | None, api: ModuleType) -> int:
                 except OSError as exc:
                     raise DailyDJError("无法写入 GitHub Actions 的定时就绪状态") from exc
             return 0
+        except DailyDJError as exc:
+            logger.error("%s", redact(str(exc)))
+            return 1
+    if args.discard_pending:
+        try:
+            return api.discard_pending_update(api.STATE_FILE)
         except DailyDJError as exc:
             logger.error("%s", redact(str(exc)))
             return 1

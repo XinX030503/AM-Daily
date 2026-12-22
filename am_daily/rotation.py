@@ -5,17 +5,19 @@ from __future__ import annotations
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from .apple import (
     AppleAdapter,
 )
 from .constants import (
+    AMBIGUOUS_RESEND_AFTER_HOURS,
     APPEND_CONFIRM_DELAYS,
     PLAN_APPEND_MAX_ROUNDS,
 )
 from .errors import (
+    AppleAuthExpiredError,
     AppleMusicError,
     AppleWriteError,
 )
@@ -55,6 +57,8 @@ def _write_error_may_have_written(exc: Exception) -> bool:
     """只有明确未送达/被拒绝的异常才算确认未写入；未知异常保守视为可能已写入。"""
     if isinstance(exc, AppleWriteError):
         return exc.may_have_written
+    if isinstance(exc, AppleAuthExpiredError):
+        return False  # 401：请求在鉴权阶段被拒绝
     return True
 
 
@@ -106,10 +110,32 @@ def _ambiguous_marker_hint(plan_id: str, source_label: str, marker_ids: Sequence
         ids_text += "…"
     return (
         f"{source_label}存在已发出但结果不确定的追加批次（plan_id={plan_id or '-'}，"
-        f"catalog_id={ids_text or '-'}）：为避免重复，绝不重发该批次、也不删除旧歌。"
-        "请稍后重跑以只读确认曲目是否出现；若长期无法确认，请人工核对 Apple Music 歌单，"
-        "确认未写入或清理重复后手动处理 pending_update 后再运行。"
+        f"catalog_id={ids_text or '-'}）：为避免重复，暂不重发该批次、也不删除旧歌。"
+        f"请稍后重跑以只读确认；超过 {AMBIGUOUS_RESEND_AFTER_HOURS} 小时仍未出现时会自动补发一次。"
+        "仍无法确认时，请核对歌单后手动运行并勾选 discard_pending（本地为 --discard-pending）放弃该计划。"
     )
+
+
+def _claim_resend(plan: dict[str, Any], marker: str) -> bool:
+    """判断不确定批次能否补发，并登记本次补发。
+
+    必须超过等待期，且每个标记在同一计划内只补发一次：若 Apple 以另一个 catalog_id 返回曲目，
+    无限补发会每天制造重复。缺少合法时间的旧标记从现在开始计时。
+    """
+    if marker in plan.get("resent", []):
+        return False
+    now = datetime.fromisoformat(_plan_now_iso())
+    try:
+        marked_at = datetime.fromisoformat(str(plan.get("ambiguous_at") or ""))
+    except ValueError:
+        marked_at = None
+    if marked_at is None or marked_at.tzinfo is None:
+        plan["ambiguous_at"] = now.isoformat(timespec="seconds")
+        return False
+    if now - marked_at < timedelta(hours=AMBIGUOUS_RESEND_AFTER_HOURS):
+        return False
+    plan["resent"] = [*plan.get("resent", []), marker]
+    return True
 
 
 def _persist_intent_or_raise(persist_intent: Callable[[], None] | None, source_label: str) -> None:
@@ -157,7 +183,7 @@ def archive_yesterday_tracks(
 
     safe_append=True 时，每次 POST 前先把本批可能写入的 catalog_id 写入计划标记
     `archive_ambiguous` 并通过 persist_intent 持久化（本地原子写 / Actions 提交推送远端），
-    再进行单次 POST + 退避只读确认；结果不确定时绝不重发，只在后续运行做只读确认。
+    再进行单次 POST + 退避只读确认；结果不确定时本次不重发，后续运行先只读确认，超过等待期才补发。
     """
     plan_id = str((plan or {}).get("plan_id") or "")
     existing_catalog = {track.catalog_id for track in existing_history_tracks if track.catalog_id}
@@ -209,13 +235,19 @@ def archive_yesterday_tracks(
                 if still_prior:
                     still_unique = list(dict.fromkeys(still_prior))
                     plan["archive_ambiguous"] = still_unique
-                    plan["ambiguous_at"] = _plan_now_iso()
-                    raise AppleMusicError(
-                        _ambiguous_marker_hint(plan_id, "「近7天日推」", still_unique)
+                    # 保留首次标记时间，否则每次重跑都会重置补发等待期
+                    if not _claim_resend(plan, "archive"):
+                        raise AppleMusicError(
+                            _ambiguous_marker_hint(plan_id, "「近7天日推」", still_unique)
+                        )
+                    logger.warning(
+                        "「近7天日推」上次不确定追加已超过 %s 小时仍有 %s 首未出现，认定未写入并补发",
+                        AMBIGUOUS_RESEND_AFTER_HOURS,
+                        len(still_unique),
                     )
             plan["archive_ambiguous"] = []
             plan["ambiguous_at"] = ""
-            logger.info("「近7天日推」上次不确定追加已只读确认齐全，清除不确定标记")
+            logger.info("「近7天日推」上次不确定追加已处理完毕，清除不确定标记")
 
     seen_yesterday: set[str] = set()
     to_add: list[str] = []
@@ -296,7 +328,15 @@ def archive_yesterday_tracks(
                             redact(str(exc)),
                         )
                 if not post_may_have_written:
-                    current = read_history()
+                    try:
+                        current = read_history()
+                    except AppleMusicError:
+                        # 已确认未写入，不能因为回读失败而留下不确定标记
+                        if plan is not None:
+                            plan["archive_ambiguous"] = []
+                            plan["ambiguous_at"] = ""
+                        _persist_cleared_intent_best_effort(persist_intent, "「近7天日推」")
+                        raise
                     present = {track.catalog_id for track in current if track.catalog_id}
                     continue
 

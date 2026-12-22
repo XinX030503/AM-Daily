@@ -37,6 +37,7 @@ class ModuleCompatibilityTests(unittest.TestCase):
         for flag in (
             "--dry-run",
             "--sync-state",
+            "--discard-pending",
             "--recover",
             "--prepare",
             "--apply",

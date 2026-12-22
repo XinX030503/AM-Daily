@@ -764,14 +764,14 @@ class AppleMusicClient:
                     with_user_token=True,
                     max_attempts=max_attempts,
                 )
-            except AppleWriteError as exc:
-                if start and not exc.may_have_written:
+            except (AppleWriteError, AppleAuthExpiredError) as exc:
+                if start and not getattr(exc, "may_have_written", False):
                     # An earlier batch already succeeded. The caller cannot safely
                     # treat the whole operation as rejected or retry all its tracks.
                     raise AppleWriteError(
                         "部分曲目批次已提交，后续批次被拒绝，请先核对歌单",
                         may_have_written=True,
-                        status_code=exc.status_code,
+                        status_code=getattr(exc, "status_code", 401),
                     ) from None
                 raise
             logger.info(
