@@ -75,6 +75,7 @@ def build_shortcut():
             "downloadurl",
             WFURL=url,
             WFHTTPMethod="POST",
+            WFHTTPBodyType="JSON",
             WFHTTPHeaders=dictionary(
                 field("Authorization", text("Bearer ", token)),
                 field("Accept", text("application/vnd.github+json")),
