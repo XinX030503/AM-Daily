@@ -1,77 +1,79 @@
-# 在 iPhone 上手动刷新 AM-Daily
+# 搭建 iPhone「AM 日推刷新」快捷指令
 
 简体中文 · [English](SHORTCUTS.en.md)
 
-快捷指令通过 GitHub Actions 启动你自己的 AM-Daily。正式手动刷新会为 `TODAY_PLAYLIST_ID` 对应的日推歌单重新选歌，同一天也可以刷新。`HISTORY_PLAYLIST_ID` 对应的历史归档由每日定时任务处理。先按[部署指南](GUIDE.zh-CN.md#4-新用户首次部署验证)在自己的**私有仓库**完成首次验证，再设置快捷指令。
+先在自己的私有仓库[完成 AM-Daily 首次部署验证](GUIDE.zh-CN.md#4-新用户首次部署验证)。下面的模板按 iPhone 编辑器里的动作顺序排列。仓库地址直接填在「获取 URL 内容」卡片顶部。
 
-## 1. 准备仓库信息和授权
+## 只需准备这四项
 
-| 项目 | 填什么 |
+| 个人信息 | 去哪里找 | 填在哪里 |
+| --- | --- | --- |
+| `OWNER` · 仓库所有者 | 私有仓库地址 `github.com/OWNER/REPO` 的第一段。可以是你的 GitHub 用户名或组织名。 | **获取 URL 内容 → 顶部 URL**，替换 `/repos/OWNER/REPO/` 里的 `OWNER`。 |
+| `REPO` · 私有仓库名 | 同一地址的第二段，省略 `.git`。 | **获取 URL 内容 → 顶部 URL**，替换同一地址里的 `REPO`。 |
+| 默认分支名 | 私有仓库 **Code** 页默认显示的分支，例如 `main` 或 `rotation`。 | **获取 URL 内容 → 请求体 → `ref`**，类型选**文本**。 |
+| GitHub Fine-grained PAT | 按[下方步骤](#创建-github-访问令牌)创建并存入自己的密码管理器。 | **获取 URL 内容 → 头部 → `Authorization`**。填 `Bearer` 加一个空格，再插入「请求输入」的输出变量。令牌在运行时粘贴。 |
+
+Apple Music 的 `APPLE_USER_TOKEN`、`TODAY_PLAYLIST_ID`、`HISTORY_PLAYLIST_ID` 和模型的 `LLM_API_KEY` 都留在私有仓库的 **Actions Secrets**。快捷指令只向 GitHub 提交运行请求。
+
+## 按顺序添加动作
+
+### 1. 获取 URL 内容
+
+新建快捷指令，命名为「AM 日推刷新」，添加 **获取 URL 内容**。点卡片顶部的蓝色 URL 字段，填入这一行，把 `OWNER` 和 `REPO` 换成自己的值。
+
+```text
+https://api.github.com/repos/OWNER/REPO/actions/workflows/daily_dj.yml/dispatches
+```
+
+展开卡片，把**方法**设为 `POST`。点开**头部**，添加下面三行。
+
+| 键 | 值 |
 | --- | --- |
-| `OWNER` | 你从模板创建的私有仓库所属账号或组织。 |
-| `REPO` | 你的私有仓库名，省略 `.git`。 |
-| `ref` | 从私有仓库首页进入 **Code** 时默认显示的分支。可能是 `main`、`rotation` 或你设置的其他名称。 |
-| `daily_dj.yml` | 工作流文件名。沿用模板时无需改动。 |
+| `Accept` | `application/vnd.github+json` |
+| `X-GitHub-Api-Version` | `2026-03-10` |
+| `Authorization` | `Bearer ` 后接「请求输入」的输出变量 |
 
-在 GitHub 打开 **头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**。按以下方式创建一枚只供快捷指令使用的令牌。
+为避免把令牌保存进快捷指令，在这张卡片上方插入一个 **请求输入** 动作。输入类型选**文本**，提示语填「粘贴 GitHub 访问令牌」，默认答案留空。回到 `Authorization` 的值，先输入 `Bearer` 和一个空格，然后用「选择变量」插入上方动作的输出。每次运行时从密码管理器粘贴令牌。
 
-1. **Resource owner** 选私有仓库所属的账号或组织。设置一个较短的有效期。
-2. **Repository access** 选 **Only select repositories**，只勾选你的 AM-Daily 私有仓库。
-3. **Repository permissions** 添加 **Actions → Read and write**，生成并保存到自己的密码管理器。若仓库属于组织，令牌可能需要管理员批准。
+将**请求体**设为 `JSON`。点「添加新字段」，在顶层添加 `ref`（**文本**）和 `inputs`（**词典**）。点开 `inputs`，添加两项**布尔值**。
 
-这枚令牌用于向 GitHub 发出运行请求。Apple Music 凭据、歌单 ID 和模型 API Key 保留在私有仓库的 Actions Secrets 中。查阅 [GitHub 的令牌管理说明](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)和[工作流接口说明](https://docs.github.com/zh/rest/actions/workflows?apiVersion=2026-03-10#create-a-workflow-dispatch-event)。
+| 位置 | 首次只读试跑 | 日常刷新 |
+| --- | --- | --- |
+| `ref` | 你的私有仓库默认分支 | 同左 |
+| `inputs → dry_run` | `True` | `False` |
+| `inputs → force` | `False` | `True` |
 
-## 2. 在「快捷指令」中配置请求
+沿用项目模板时，`daily_dj.yml`、请求头名称和两个 `inputs` 字段名保持原样。可参考 Apple 的[快捷指令 API 指南](https://support.apple.com/zh-cn/guide/shortcuts/apd58d46713f/ios)。
 
-1. 新建指令，命名为 **刷新 AM-Daily**。添加 **请求输入**，输入类型选 **文本**，提示语可填「粘贴 GitHub 访问令牌」。默认答案留空。运行时从密码管理器粘贴令牌。
-2. 添加 **URL**，填入下方地址，把 `OWNER` 和 `REPO` 换成自己的值。接着添加 **获取 URL 内容**，将它的 URL 输入选为上一项 **URL** 的输出。展开操作设置，把方法改成 **POST**。
+### 2. 获取 `workflow_run_id` 的字典值
 
-   ```text
-   https://api.github.com/repos/OWNER/REPO/actions/workflows/daily_dj.yml/dispatches
-   ```
+在请求卡片下面添加 **获取字典值**（有的版本显示「获取词典值」）。把输入选为「获取 URL 内容」的**输出变量**，把键填为 `workflow_run_id`。编辑器可能用蓝色 URL 片段显示这个变量。选中带绿色动作图标的输出即可，地址无需再填一次。
 
-3. 在 **标头** 中添加以下三行。第三行先输入 `Bearer` 和一个空格，再插入第一步「请求输入」的输出变量。方括号中的说明无需输入。
+### 3. 如果字典值有任何值
 
-   | 名称 | 值 |
-   | --- | --- |
-   | `Accept` | `application/vnd.github+json` |
-   | `X-GitHub-Api-Version` | `2026-03-10` |
-   | `Authorization` | `Bearer [请求输入的输出变量]` |
+加一个 **如果**，输入选上一张卡片的「字典值」，条件选**有任何值**。把接下来的两个动作放进对应分支。
 
-4. 将 **请求体** 设为 **JSON**。添加文本字段 `ref` 和词典字段 `inputs`。在 `inputs` 内添加两个**布尔值** `dry_run`、`force`，首次设为下面的值。把示例中的 `main` 换成自己的默认分支。
+| 放在哪里 | 动作 | 可直接填写的文案 |
+| --- | --- | --- |
+| **如果**下面 | **显示通知** | 已提交 AM 日推刷新。运行完成后，请到 Apple Music 查看日推歌单。 |
+| **否则**下面 | **显示提醒** | 未收到 GitHub 运行 ID。请到私有仓库的 Actions 查看是否已有运行。 |
 
-   ```json
-   {
-     "ref": "main",
-     "inputs": {
-       "dry_run": true,
-       "force": false
-     }
-   }
-   ```
+如果希望像原指令一样在提醒中附上 GitHub 的响应，可以在「显示提醒」文案后插入第 1 步的**输出变量**。保留最后的**结束如果**。网络请求出错时，「获取 URL 内容」本身可能直接报错，届时先查仓库的 **Actions → AM-Daily** 再决定是否重试。
 
-5. 可以在请求之后添加 **获取词典值**，从「获取 URL 内容」的输出读取 `html_url`，再把该值传给 **打开 URL**。这样请求获 GitHub 接受后会打开本次运行页面。没有添加这两步时，也可到私有仓库的 **Actions → AM-Daily** 查看新运行。
+## 验证后切换为日常刷新
 
-Apple 的[快捷指令 API 指南](https://support.apple.com/zh-cn/guide/shortcuts/apd58d46713f/ios)说明了如何设置 POST 和 JSON 请求体。
+1. 用只读设置运行一次 (`dry_run=True`、`force=False`)。如果 iPhone 询问网络访问权限，确认域名是 `api.github.com`。
+2. 在自己的私有仓库打开 **Actions → AM-Daily**，等待本次运行完成，查看 **Run AM-Daily (dry-run)** 的日志是否通过。拿到 `workflow_run_id` 说明 GitHub 已接收并创建运行。试跑不会写入歌单。
+3. 试跑通过后，在 **获取 URL 内容 → 请求体 → `inputs`** 中切换为 `dry_run=False`、`force=True`。日常刷新只替换 `TODAY_PLAYLIST_ID` 对应的日推歌单，`HISTORY_PLAYLIST_ID` 对应的历史归档由定时任务处理。
 
-## 3. 试跑后切换为正式刷新
+## 创建 GitHub 访问令牌
 
-1. 在「快捷指令」里运行一次。iOS 若询问是否允许连接，检查域名是 `api.github.com` 再允许。打开 GitHub 时，使用有权查看该私有仓库的账号登录。
-2. 等 GitHub Actions 完成，查看 **Run AM-Daily (dry-run)** 日志，确认两张歌单通过只读检查，且曲目校验达标。试跑会调用模型，歌单与 `state.json` 保持原样。
-3. 试跑通过后，编辑快捷指令，把 `dry_run` 关掉（`false`），把 `force` 打开（`true`）。运行一次后，在 Actions 摘要确认 Apple 写入已回读、最终状态已推送，再到 Apple Music 核对日推歌单。
+打开 GitHub **头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**。
 
-接口返回 **HTTP 200** 表示 GitHub 已创建运行。歌单是否更新，要等运行完成后看摘要。请求超时或结果不明确时，先去 Actions 确认是否已有运行，再决定是否重试。
+1. **Resource owner** 选私有仓库所属的账号或组织，并设置较短的有效期。
+2. **Repository access** 选 **Only select repositories**，只选自己的 AM-Daily 私有仓库。
+3. **Repository permissions** 中把 **Actions** 设为 **Read and write**，生成后保存到自己的密码管理器。组织仓库可能需要管理员批准。
 
-| 遇到的问题 | 检查项 |
-| --- | --- |
-| `401` | 检查令牌是否过期或已撤销，以及 `Bearer` 后是否插入了正确的变量。 |
-| `403` 或 `404` | 检查仓库地址、工作流文件名、令牌是否选中了该仓库、是否有 **Actions: Read and write**，以及是否需要组织批准。 |
-| `422` 或运行后作业显示跳过 | 检查 `ref` 是否是私有仓库的默认分支，以及 `inputs`、字段名和布尔类型是否正确。模板只会在私有仓库的默认分支执行歌单作业。 |
+参见 [GitHub 令牌管理](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)和[工作流接口](https://docs.github.com/en/rest/actions/workflows?apiVersion=2026-03-10#create-a-workflow-dispatch-event)。
 
-## 改用已有指令或分享模板
-
-- **改用已有指令**时，替换请求中的仓库地址和 `ref`，删除写死的授权值，改为「请求输入」的变量。如果指令另有打开运行页面的动作，也检查它是否仍指向原仓库。按上面的只读参数验证后，再切回正式刷新。
-- **分享通用副本**时，用仓库占位符和空白的令牌输入提示，保持只读试跑设置，不附带自己的私有仓库地址或任何凭据。如果希望接收者在导入时直接填写仓库和分支，可以把分支放在独立的**文本**操作里，把它的输出传给 `ref`，然后为 **URL** 和**文本**操作各加一个[导入问题](https://support.apple.com/zh-cn/guide/shortcuts/apdf330fd3a0/ios)。
-- **已分享的副本内含令牌**时，先到 GitHub 撤销令牌，再用 iPhone 在 Safari 打开原 iCloud 链接，向下轻扫并点顶部的「打开」进入「快捷指令」。点右上角省略号，选择[停止共享](https://support.apple.com/zh-cn/guide/shortcuts/apdf01f8c054/ios)。已经导入的副本可能仍保留旧值，撤销令牌才能使旧值失效。
-
-如果不想给 iPhone 配置令牌，也可以在 Safari 登录 GitHub，从私有仓库的 **Actions → AM-Daily → Run workflow** 手动刷新。
+要把自己的指令分享成模板，先复制一份，把仓库地址和分支换成 `OWNER/REPO`、`DEFAULT_BRANCH` 占位符，保持只读设置和空白的令牌提示。如果旧分享里写入过真实令牌，请先在 GitHub 撤销，再[停止共享原快捷指令](https://support.apple.com/zh-cn/guide/shortcuts/apdf01f8c054/ios)。
