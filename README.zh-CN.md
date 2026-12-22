@@ -12,7 +12,7 @@ AM-Daily 是一个 GitHub Actions 模板。它根据你的听歌习惯生成日�
 2. **生成候选。** 默认目标是 20 首，模型先给出 30 首候选。最终入选目标为 12 首贴合偏好、6 首关联探索、2 首大胆探索。
 3. **校验并更新。** 程序核对歌曲在 Apple Music 区服是否可用，过滤近期重复和黑名单。确认新歌已加入后才移除今日歌单的旧曲目。有效曲目不足时，两张歌单保持原样。
 
-想手动**刷新 AM-Daily** 时，到 **Actions → AM-Daily → Run workflow**，取消勾选 `dry_run`，勾选 `force`。手动运行只更新日推歌单。在 iPhone 上可以[下载已签名快捷指令](https://github.com/XinX030503/AM-Daily/raw/refs/heads/rotation/shortcuts/AM-Daily-Refresh.shortcut)，也可以按[设置指南](SHORTCUTS.zh-CN.md)手动搭建。
+想手动**刷新 AM-Daily** 时，到 **Actions → AM-Daily → Run workflow**，取消勾选 `dry_run`，勾选 `force`。手动运行只更新日推歌单。在 iPhone 上可以[从 iCloud 直接添加快捷指令](https://www.icloud.com/shortcuts/661b9eba70c24640b983a29f13f4ea1f)。按[设置指南](SHORTCUTS.zh-CN.md)在个人副本里填一次私有仓库、默认分支和 GitHub 令牌，以后点一下就能刷新。
 
 ## 部署前准备
 
