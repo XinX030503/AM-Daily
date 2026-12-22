@@ -1,0 +1,30 @@
+name: Build iPhone shortcut
+
+on:
+  push:
+    branches: [rotation]
+    paths:
+      - scripts/build_ios_shortcut.py
+      - .github/workflows/build_ios_shortcut.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate and sign the shortcut
+        run: |
+          python3 scripts/build_ios_shortcut.py build/unsigned.shortcut
+          mkdir -p dist
+          /usr/bin/shortcuts sign --mode anyone --input build/unsigned.shortcut --output dist/AM-Daily-Refresh.shortcut
+          test -s dist/AM-Daily-Refresh.shortcut
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AM-Daily-Refresh
+          path: dist/AM-Daily-Refresh.shortcut
+          if-no-files-found: error
