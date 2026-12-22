@@ -16,6 +16,11 @@ on:
         required: false
         default: false
         type: boolean
+      discard_pending:
+        description: "放弃卡住的更新计划，再按歌单现状重新生成（仅在无法自动恢复时使用；dry-run 时无效）"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -95,6 +100,10 @@ jobs:
         run: |
           echo "::notice::Scheduled rotation skipped. Run the workflow manually with dry_run unchecked to complete the first verified update."
           printf '%s\n' '## Scheduled rotation skipped' 'The default branch has no verified playlist update yet. Complete a manual run with dry_run unchecked first.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Discard pending update on request
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.discard_pending == true && steps.sync_state.outcome == 'success' }}
+        run: python daily_dj.py --discard-pending
 
       - name: Recover pending update
         id: recover

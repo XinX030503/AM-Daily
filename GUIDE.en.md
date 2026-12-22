@@ -118,7 +118,9 @@ With a backup configured, each API retries temporary errors such as 429 and 503 
 
 The default time is 21:23 UTC, 06:23 the following day in Tokyo and 05:23 the following day in Beijing and Hong Kong. GitHub may start scheduled runs late. `APP_TIMEZONE` changes the business date. To change the trigger time, edit `on.schedule` in the [workflow](.github/workflows/daily_dj.yml). Before the first successful live run, a scheduled event may appear in Actions and report that it skipped playlist updates.
 
-If a live run stops because an append could not be confirmed, keep `pending_update` and the playlists as they are, and review the logs. You can resume a manual plan manually. A scheduled plan resumes on the next scheduled run. The workflow checks Apple Music before sending another write. Leave the recovery plan and tracks in place while that readback is pending.
+If a live run stops because an append could not be confirmed, keep `pending_update` and the playlists as they are, and review the logs. You can resume a manual plan manually. A scheduled plan resumes on the next scheduled run. The workflow checks Apple Music first and does not resend right away. If tracks are still missing after 12 hours, the next resumed run resends them once. Leave the recovery plan and tracks in place while that readback is pending.
+
+If the plan still cannot recover, check the playlists, then run the workflow manually with `dry_run` unchecked and `discard_pending` checked. This drops the stuck plan and builds a new one from the current playlist. Tracks waiting to be archived are kept for the next scheduled run. Locally, use `python daily_dj.py --discard-pending`.
 
 `state.json` holds recommendation history, feedback, taste preferences, and recovery data. Older Git commits may still contain that information after you clear the current file. Keep the repository private and share the blank template.
 

@@ -14,6 +14,7 @@ from .apple import (
 )
 from .constants import (
     ALLOWED_CATEGORIES,
+    AMBIGUOUS_RESEND_AFTER_HOURS,
     APPEND_CONFIRM_DELAYS,
     PLAN_APPEND_MAX_ROUNDS,
     PLAN_REMOVE_MAX_ROUNDS,
@@ -31,6 +32,7 @@ from .models import (
 from .rotation import (
     _ambiguous_marker_hint,
     _catalog_counter,
+    _claim_resend,
     _missing_from_ids,
     _persist_cleared_intent_best_effort,
     _persist_intent_or_raise,
@@ -109,6 +111,7 @@ def build_update_plan(
         "append_ambiguous": [],
         "archive_ambiguous": [],
         "ambiguous_at": "",
+        "resent": [],
     }
     return plan
 
@@ -300,14 +303,20 @@ def apply_update_plan(
                 persist_intent=persist_intent,
             )
             archived = archive_stats["archived"]
+            history_before_prune = state.get("history", [])
             expired_entries = prune_history_state(state, today, history_retention_days)
-            history_deleted = cleanup_expired_history(
-                apple,
-                state,
-                expired_entries=expired_entries,
-                history_playlist_id=history_playlist_id,
-                history_retention_days=history_retention_days,
-            )
+            try:
+                history_deleted = cleanup_expired_history(
+                    apple,
+                    state,
+                    expired_entries=expired_entries,
+                    history_playlist_id=history_playlist_id,
+                    history_retention_days=history_retention_days,
+                )
+            except Exception:
+                # 失败路径仍可能落盘 state；删除未成功就必须保留过期记录，供下次继续清理
+                state["history"] = history_before_prune
+                raise
         except PlanApplyError:
             raise
         except Exception as exc:  # noqa: BLE001 - 归档/清理失败时今日歌单尚未改动
@@ -319,7 +328,7 @@ def apply_update_plan(
         logger.info("刷新AM日推：仅更新「今日推荐」，跳过「近7天日推」归档和清理")
 
     # 2. 追加缺失的新歌：POST 前必须先持久化“可能写入的 ID + plan_id”，再做有上限只读确认
-    #    - 已经发出且结果不确定的批次（append_ambiguous）后续只做只读确认，绝不自动重发；
+    #    - 已经发出且结果不确定的批次（append_ambiguous）后续先做只读确认，超过等待期仍缺失才补发；
     #    - 仅当请求被明确证明未送达/被拒绝时，才在同一意图下安全重试；
     #    - 任何确认失败/窗口结束仍缺失都会保留计划并停止，不删除旧歌。
     current = read_today("更新开始前")
@@ -352,11 +361,17 @@ def apply_update_plan(
             if still_prior:
                 still_unique = list(dict.fromkeys(still_prior))
                 plan["append_ambiguous"] = still_unique
-                plan["ambiguous_at"] = _plan_now_iso()
-                raise PlanApplyError(_ambiguous_marker_hint(plan_id, "今日歌单", still_unique))
+                # 保留首次标记时间，否则每次重跑都会重置补发等待期
+                if not _claim_resend(plan, "append"):
+                    raise PlanApplyError(_ambiguous_marker_hint(plan_id, "今日歌单", still_unique))
+                logger.warning(
+                    "今日歌单上次不确定追加已超过 %s 小时仍有 %s 首未出现，认定未写入并补发",
+                    AMBIGUOUS_RESEND_AFTER_HOURS,
+                    len(still_unique),
+                )
         plan["append_ambiguous"] = []
         plan["ambiguous_at"] = ""
-        logger.info("今日歌单上次不确定追加已只读确认齐全，清除不确定标记")
+        logger.info("今日歌单上次不确定追加已处理完毕，清除不确定标记")
 
     append_attempts = 0
     while True:
@@ -408,7 +423,14 @@ def apply_update_plan(
                     redact(str(exc)),
                 )
         if not post_may_have_written:
-            current = read_today("追加明确失败后")
+            try:
+                current = read_today("追加明确失败后")
+            except PlanApplyError:
+                # 已确认未写入，不能因为回读失败而留下不确定标记
+                plan["append_ambiguous"] = []
+                plan["ambiguous_at"] = ""
+                _persist_cleared_intent_best_effort(persist_intent, "今日歌单")
+                raise
             continue
 
         # POST 成功、超时或 5xx：结果不确定，只能做多轮只读确认；标记已在 POST 前持久化

@@ -234,7 +234,7 @@ class ResumablePlanTests(unittest.TestCase):
                 sleep=lambda _: None,
                 printer=lambda _: None,
             )
-        self.assertIn("绝不重发", str(ctx.exception))
+        self.assertIn("暂不重发", str(ctx.exception))
         today_adds = [e for e in apple.events if e[0] == "add" and e[1] == "today"]
         self.assertEqual(len(today_adds), 1)
         self.assertIn("101", [t.catalog_id for t in apple.playlists["today"]])

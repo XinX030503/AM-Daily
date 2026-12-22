@@ -6,6 +6,7 @@ import os
 import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from .apple import (
@@ -242,6 +243,8 @@ def _analyze_selection(
     )
     if report.top_up_degraded:
         degraded.append("补选候选降级")
+    if report.search_errors:
+        degraded.append("部分候选曲库搜索出错")
     return {
         "theme": theme,
         "intro": intro,
@@ -516,7 +519,29 @@ def _require_compatible_update(config: Config, plan: Mapping[str, Any]) -> None:
         raise DailyDJError(
             "存在尚未完成的定时更新计划，刷新AM日推已停止。"
             "请等下一次定时运行恢复该计划，手动刷新不会改动「近7天日推」。"
+            "如需放弃该计划，请手动运行并勾选 discard_pending。"
         )
+
+
+def discard_pending_update(state_path: Path) -> int:
+    """用户明确要求时放弃待恢复计划：只改 state.json，不访问 Apple Music。"""
+    state = load_state(state_path)
+    plan = state.get("pending_update")
+    if not plan:
+        logger.info("没有待恢复的 pending_update，无需放弃")
+        return 0
+    # 计划可能只执行了一半：保留待归档旧歌，由后续定时运行去重后归档
+    state["deferred_archive_tracks"] = plan["archive_tracks"]
+    # 歌单可能已被该计划改动，清空快照以免把程序移除的旧歌误判为用户滑删并永久拉黑
+    state["last_today_tracks"] = []
+    state["pending_update"] = None
+    save_state(state_path, state)
+    logger.warning(
+        "已按要求放弃更新计划 %s（日期 %s）；未改动任何歌单，下次准备阶段会按歌单现状重新生成计划",
+        plan.get("plan_id"),
+        plan.get("date"),
+    )
+    return 0
 
 
 def recover_pending_update(
