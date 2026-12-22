@@ -53,6 +53,7 @@ jobs:
       # ===== 可选 Repository Variables（Settings → Secrets and variables → Actions → Variables）=====
       DAILY_TRACK_COUNT: ${{ vars.DAILY_TRACK_COUNT || '20' }}
       HISTORY_RETENTION_DAYS: ${{ vars.HISTORY_RETENTION_DAYS || '7' }}
+      ARTIST_COOLDOWN_DAYS: ${{ vars.ARTIST_COOLDOWN_DAYS || '0' }}
       DEDUPE_DAYS: ${{ vars.DEDUPE_DAYS || '30' }}
       LLM_TEMPERATURE: ${{ vars.LLM_TEMPERATURE || '0.85' }}
       LLM_FALLBACK_TEMPERATURE: ${{ vars.LLM_FALLBACK_TEMPERATURE }}
