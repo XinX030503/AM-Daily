@@ -58,6 +58,15 @@ SCRIPT_SRC_RE = re.compile(
 ANY_JS_URL_RE = re.compile(r"""["']([^"']+\.js(?:\?[^"']*)?)["']""", re.IGNORECASE)
 
 
+STOREFRONT_SEARCH_LANGUAGES = {
+    "jp": "ja-JP",
+    "cn": "zh-Hans-CN",
+    "tw": "zh-Hant-TW",
+    "hk": "zh-Hant-HK",
+    "kr": "ko-KR",
+}
+
+
 class AppleMusicClient:
     def __init__(
         self,
@@ -451,8 +460,8 @@ class AppleMusicClient:
             "types": "songs",
             "limit": SEARCH_RESULT_LIMIT,
         }
-        if self._storefront == "jp":
-            params["l"] = "ja-JP"
+        if language := STOREFRONT_SEARCH_LANGUAGES.get(self._storefront):
+            params["l"] = language
         path = f"/v1/catalog/{quote(self._storefront, safe='')}/search"
         resp = self._request("GET", path, params=params, with_user_token=False)
         payload = self._json(resp)
@@ -479,8 +488,8 @@ class AppleMusicClient:
         if not term:
             return []
         params: dict[str, Any] = {"term": term, "types": "artists", "limit": limit}
-        if self._storefront == "jp":
-            params["l"] = "ja-JP"
+        if language := STOREFRONT_SEARCH_LANGUAGES.get(self._storefront):
+            params["l"] = language
         path = f"/v1/catalog/{quote(self._storefront, safe='')}/search"
         resp = self._request("GET", path, params=params, with_user_token=False)
         payload = self._json(resp)

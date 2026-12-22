@@ -113,6 +113,24 @@ FENCED_BLOCK_RE = re.compile(
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
 # 歌名/专辑名命中即跳过的非原版关键词（ASCII 关键词按词边界匹配，避免误伤 Undercover 等）
+INSTRUMENTAL_VERSION_KEYWORDS = (
+    "Off Vocal",
+    "Instrumental",
+    "インストゥルメンタル",
+    "オフボーカル",
+    "Inst Version",
+    "Inst.",
+)
+NON_ORIGINAL_VERSION_KEYWORDS = (
+    "カラオケ",
+    "Karaoke",
+    "オルゴール",
+    "Music Box",
+    "TV Size",
+    "Cover",
+    "弾いてみた",
+    "カバー",
+)
 EXCLUDED_VERSION_KEYWORDS = (
     "カラオケ",
     "Karaoke",
@@ -1117,10 +1135,9 @@ def is_excluded_version(
     title: str, album: str = "", *, allow_instrumental: bool = False
 ) -> bool:
     """卡拉 OK / 伴奏 / 翻唱 / TV Size / 音乐盒等非原版条目过滤。"""
-    if allow_instrumental:
-        return False
     text = _raw_norm(f"{title} {album}")
-    return any(_keyword_in_text(text, keyword) for keyword in EXCLUDED_VERSION_KEYWORDS)
+    keywords = NON_ORIGINAL_VERSION_KEYWORDS if allow_instrumental else EXCLUDED_VERSION_KEYWORDS
+    return any(_keyword_in_text(text, keyword) for keyword in keywords)
 
 
 def _version_penalty(title: str, album: str) -> int:
@@ -1666,7 +1683,7 @@ def build_system_prompt(
 ) -> str:
     storefront_label = STOREFRONT_LABELS.get(storefront.lower(), f"{storefront} 区")
     version_rule = (
-        "本次用户允许纯音乐/伴奏，可按需推荐纯音乐或伴奏版本。"
+        "可推荐纯音乐或伴奏版本。仍须排除卡拉 OK、翻唱、TV Size 和音乐盒版本。"
         if allow_instrumental
         else "不要推荐卡拉 OK、伴奏、纯音乐、翻唱、TV Size、音乐盒等非原版版本。"
     )
@@ -1799,7 +1816,7 @@ def build_user_prompt(
 
     preferences = clean_single_line(listener_preferences)
     if preferences:
-        lines.extend(["", "?????????????", preferences])
+        lines.extend(["", "【用户补充偏好】", preferences])
 
     summary = clean_single_line(taste_profile_summary)
     if summary:
