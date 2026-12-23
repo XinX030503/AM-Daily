@@ -1,0 +1,14 @@
+name: AM-Daily external schedule
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  daily-rotation:
+    uses: ./.github/workflows/daily_dj.yml
+    with:
+      scheduled: true
+    secrets: inherit

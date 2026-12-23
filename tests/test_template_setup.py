@@ -110,14 +110,42 @@ class TemplateTests(unittest.TestCase):
             )
             self.assertIn("steps.sync_state.outcome == 'success'", condition)
             self.assertIn(
-                "(github.event_name == 'workflow_dispatch' || steps.sync_state.outputs.schedule_ready == 'true')",
+                "(env.DAILY_DJ_SCHEDULED != 'true' || steps.sync_state.outputs.schedule_ready == 'true')",
                 condition,
             )
         self.assertLess(workflow.index("default: true"), workflow.index("      force:"))
         self.assertIn(
-            "DAILY_DJ_SCHEDULED: ${{ github.event_name == 'schedule' && 'true' || 'false' }}",
+            "DAILY_DJ_SCHEDULED: ${{ (github.event_name == 'schedule' || inputs.scheduled == true) && 'true' || 'false' }}",
             workflow,
         )
+        for step_name in (
+            "Report schedule waiting for first successful manual run",
+            "Write run summary",
+        ):
+            block = workflow.split(f"- name: {step_name}", 1)[1].split(
+                "- name:", 1
+            )[0]
+            self.assertIn(
+                "env.DAILY_DJ_SCHEDULED == 'true' && steps.sync_state.outputs.schedule_ready == 'false'",
+                block,
+            )
+        wrapper = (dj.BASE_DIR / ".github/workflows/external_schedule.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("workflow_dispatch:", wrapper)
+        self.assertIn("uses: ./.github/workflows/daily_dj.yml", wrapper)
+        self.assertIn("scheduled: true", wrapper)
+        self.assertIn("secrets: inherit", wrapper)
+        self.assertNotIn("concurrency:", wrapper)
+        for step_name, guard in (
+            ("Run AM-Daily (dry-run)", "env.DAILY_DJ_SCHEDULED != 'true'"),
+            ("Sync latest state from remote branch", "env.DAILY_DJ_SCHEDULED == 'true'"),
+            ("Prepare update plan", "inputs.scheduled != true"),
+        ):
+            block = workflow.split(f"- name: {step_name}", 1)[1].split(
+                "- name:", 1
+            )[0]
+            self.assertIn(guard, block)
         self.assertIn("--apply --persist-remote", workflow)
         self.assertIn("--recover --persist-remote", workflow)
         self.assertIn("secrets.LISTENER_PREFERENCES", workflow)

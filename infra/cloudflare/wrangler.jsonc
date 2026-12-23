@@ -1,0 +1,13 @@
+{
+  "name": "am-daily-cron",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["15 21 * * *"] },
+  "vars": {
+    "GITHUB_REPOSITORY": "YOUR_GITHUB_OWNER/YOUR_PRIVATE_REPOSITORY",
+    "GITHUB_REF": "main"
+  }
+}

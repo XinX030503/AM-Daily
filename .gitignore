@@ -9,3 +9,6 @@ __pycache__/
 *.pem
 *.key
 *token_cache*.json
+.dev.vars*
+.wrangler/
+wrangler.local.jsonc
