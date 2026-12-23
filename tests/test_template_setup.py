@@ -100,8 +100,15 @@ class TemplateTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("github.event.repository.private", workflow)
-        self.assertIn("vars.ENABLE_DAILY_SCHEDULE != 'false'", workflow)
-        self.assertNotIn("vars.ENABLE_DAILY_SCHEDULE == 'true'", workflow)
+        self.assertIn('- cron: "23 21 * * *"', workflow)
+        self.assertIn(
+            "github.event_name != 'schedule' || vars.ENABLE_DAILY_SCHEDULE == 'true'",
+            workflow,
+        )
+        self.assertIn(
+            "inputs.scheduled != true || vars.ENABLE_DAILY_SCHEDULE != 'false'",
+            workflow,
+        )
         for step_id in ("recover", "commit_recovery"):
             condition = (
                 workflow.split(f"id: {step_id}\n", 1)[1]

@@ -33,7 +33,7 @@ concurrency:
 jobs:
   daily-dj:
     # Live state includes personal listening and recommendation data.
-    if: ${{ github.event.repository.private && github.ref_name == github.event.repository.default_branch && ((github.event_name != 'schedule' && inputs.scheduled != true) || vars.ENABLE_DAILY_SCHEDULE != 'false') }}
+    if: ${{ github.event.repository.private && github.ref_name == github.event.repository.default_branch && (github.event_name != 'schedule' || vars.ENABLE_DAILY_SCHEDULE == 'true') && (inputs.scheduled != true || vars.ENABLE_DAILY_SCHEDULE != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

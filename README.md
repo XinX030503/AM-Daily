@@ -45,9 +45,9 @@ Renaming an existing playlist or editing its description keeps the same ID. If y
 
 1. Open **Actions → AM-Daily → Run workflow** on the default branch. Leave `dry_run` checked and `force` unchecked. Confirm that the logs show both playlists passed their read-only checks and the run reached the target track count.
 2. With automatic library additions off, run again with `dry_run` unchecked. Confirm that the daily playlist has the new tracks, the run summary reports a successful Apple Music readback, and the final state was pushed to the default branch.
-3. The next scheduled run can now proceed automatically. Check the archive the next day to confirm it contains the previous picks. To pause scheduled updates, set the optional repository variable `ENABLE_DAILY_SCHEDULE` to `false`.
+3. The native GitHub schedule is disabled by default. To enable it, set the repository variable `ENABLE_DAILY_SCHEDULE` to `true`, then check the archive after the next scheduled run.
 
-GitHub's native schedule can start late. To have Cloudflare request the daily run earlier while keeping GitHub's schedule as a fallback, see [the optional Workers Cron setup](infra/cloudflare/README.md#english-setup).
+GitHub's native schedule can start late. The optional [Cloudflare Workers Cron setup](infra/cloudflare/README.md#english-setup) can request the daily run earlier. Cloudflare runs when the variable is unset, setting it to `false` pauses Cloudflare-triggered rotations, and setting it to `true` enables the native GitHub schedule too.
 
 The template defaults to the Japanese storefront (`jp`) and the configured model name `gemini-4-helium`. Check model access with your provider. The web adapter relies on Apple Music web endpoints, which may change. See [adapter notes](APPLE-ADAPTER.md) for limitations and custom integrations. The repository starts with an empty `state.json`. Keep the populated file and its Git history in your private repository.
 

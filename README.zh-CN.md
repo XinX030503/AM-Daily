@@ -45,9 +45,9 @@ AM-Daily 是一个 GitHub Actions 模板。它根据你的听歌习惯生成日�
 
 1. 打开 **Actions → AM-Daily → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。确认两张歌单通过只读检查，且曲目校验达标。
 2. 确认已关闭自动入库，再取消勾选 `dry_run` 运行一次。到 Apple Music 核对日推歌单，确认 Actions 摘要显示写入已回读、最终状态已推送。
-3. 此后每日定时自动启用。进入下一个业务日后，核对历史歌单是否收到上一轮曲目。要暂停定时，可将可选的仓库变量 `ENABLE_DAILY_SCHEDULE` 设为 `false`。
+3. 原生定时默认关闭。要启用 GitHub 原生每日定时，在仓库 Variables 中将 `ENABLE_DAILY_SCHEDULE` 设为 `true`，并在下一次定时运行后检查历史歌单。
 
-GitHub 原生定时可能延迟创建运行。可选用 [Cloudflare Workers Cron](infra/cloudflare/README.md) 提前触发，保留 GitHub 原生定时兜底。两路定时共用归档和按日去重逻辑。
+GitHub 原生定时可能延迟创建运行。可选用 [Cloudflare Workers Cron](infra/cloudflare/README.md) 提前触发。Cloudflare 定时可在变量留空时照常运行。将 `ENABLE_DAILY_SCHEDULE` 设为 `false` 可暂停 Cloudflare 定时，设为 `true` 才会启用 GitHub 原生定时。两路定时共用归档和按日去重逻辑。
 
 模板默认使用日区（`jp`）和模型 `gemini-4-helium`，请确认模型对你的账号可用。内置模块依赖 Apple Music 网页接口，详见 [Apple 接入说明](APPLE-ADAPTER.md)。运行后 `state.json` 会保留个人推荐历史，请保持仓库及其 Git 历史私有。
 

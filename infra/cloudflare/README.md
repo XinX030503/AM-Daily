@@ -18,9 +18,9 @@ npx wrangler@4 deploy --config wrangler.local.jsonc
 npx wrangler@4 secret put GITHUB_DISPATCH_TOKEN --config wrangler.local.jsonc
 ```
 
-示例 Worker 每天 `21:15 UTC` 触发，即香港和北京时间次日 **05:15**、东京时间次日 **06:15**。GitHub 的现有 `21:23 UTC` 定时保留为兜底。请按自己的时区和想听到新歌单的时间调整 Worker cron。Cloudflare 保存 Cron 后可能需要最多 15 分钟传播。
+示例 Worker 每天 `21:15 UTC` 触发，即香港和北京时间次日 **05:15**、东京时间次日 **06:15**。GitHub 原生 `21:23 UTC` 定时入口保留，但默认关闭。请按自己的时区和想听到新歌单的时间调整 Worker cron。Cloudflare 保存 Cron 后可能需要最多 15 分钟传播。
 
-Cloudflare 触发 `AM-Daily external schedule`，沿用原有定时更新逻辑，写入「今日推荐」并归档到「近7天日推」。两个入口串行执行，同一个业务日自动更新已经成功时，后到的任务跳过。原来的手动入口和快捷指令「刷新AM日推」仍只更新「今日推荐」。将私有仓库变量 `ENABLE_DAILY_SCHEDULE` 设为 `false` 可暂停两条定时更新路径，也可以在 Cloudflare 删除 Cron 来停止外部请求。
+Cloudflare 触发 `AM-Daily external schedule`，沿用原有定时更新逻辑，写入「今日推荐」并归档到「近7天日推」。两个入口串行执行，同一个业务日自动更新已经成功时，后到的任务跳过。原来的手动入口和快捷指令「刷新AM日推」仍只更新「今日推荐」。GitHub 原生定时默认关闭。将私有仓库变量 `ENABLE_DAILY_SCHEDULE` 设为 `true` 可启用原生定时；设为 `false` 可暂停 Cloudflare 外部定时调用。留空时 Cloudflare 定时照常工作，原生定时仍关闭。也可以在 Cloudflare 删除 Cron 来停止外部请求。
 
 ## 验证
 
@@ -35,7 +35,7 @@ GitHub can delay creating a run from its native schedule. The Cloudflare Worker 
 3. Copy `wrangler.jsonc` to the ignored `wrangler.local.jsonc`. Set `GITHUB_REPOSITORY` to your own `OWNER/PRIVATE_REPO` and `GITHUB_REF` to its default branch.
 4. Run the commands above away from the scheduled time. Enter the GitHub token when prompted by `secret put`. Keep Apple Music and model credentials in GitHub Actions Secrets.
 
-The sample Cron runs at **21:15 UTC**, before the existing **21:23 UTC** GitHub fallback. Both automated entries share the rotation logic, concurrency group and same-day completion check. Manual refresh leaves playlist history alone. Set `ENABLE_DAILY_SCHEDULE=false` in the private repository to pause both scheduled rotations. Cron changes can take up to 15 minutes to propagate.
+The sample Cron runs at **21:15 UTC**, before the existing **21:23 UTC** GitHub schedule. The native schedule is preserved but off by default. Set `ENABLE_DAILY_SCHEDULE=true` to enable it. Cloudflare-triggered runs work while the variable is unset, and `ENABLE_DAILY_SCHEDULE=false` pauses those external runs. Both automated entries share the rotation logic, concurrency group and same-day completion check. Manual refresh leaves playlist history alone. Cron changes can take up to 15 minutes to propagate.
 
 Check the Worker log for `workflow_dispatch_accepted`, then confirm playlist readback and the state push in the **AM-Daily external schedule** run. A successful dispatch alone only confirms that GitHub accepted the request.
 

@@ -72,7 +72,7 @@ git push -u origin HEAD
 | `LLM_API_KEY` | | 私有仓库 → 仓库 Secret → `LLM_API_KEY` | 必填。使用自己的 AI Studio 或其他兼容服务的 API Key。 |
 | `LLM_MODEL` | | 私有仓库 → 仓库 Secret → `LLM_MODEL` | 模板沿用 `gemini-4-helium`，留空即可使用此默认值。需要覆盖时，填写自己账号可用的模型 ID。 |
 | dry-run 通过后是否正式写入 | | 私有仓库 → 运行表单 → `dry_run` | 建议先保持勾选（`true`，不写入）。日志通过且已关闭自动入库后，另开一次运行并取消勾选（`false`，正式写入）。 |
-| 每日定时 | | 私有仓库 → 仓库 Variable → `ENABLE_DAILY_SCHEDULE` | 留空即可。首次正式写入经回读确认，且最终状态已推送后，定时自动启用。需要暂停时填 `false`。 |
+| 每日定时 | | 私有仓库 → 仓库 Variable → `ENABLE_DAILY_SCHEDULE` | GitHub 原生定时默认关闭。设为 `true` 才启用。Cloudflare 外部定时在留空时可运行，设为 `false` 可暂停外部定时。 |
 
 工作流已读取这四个必填 Secrets，无需编辑 YAML。网页接入所需的另一个凭据由内置模块从 Apple Music 的公开网页资源加载，无需另填。如果 Apple 网页接口变动，先查看运行日志和 [Apple 接入说明](APPLE-ADAPTER.md)。
 
@@ -115,12 +115,12 @@ git push -u origin HEAD
 
 1. **只读试跑。** 打开私有仓库的 **Actions → AM-Daily → Run workflow**，选择默认分支，保持 `dry_run` 勾选、`force` 关闭。运行结束后，展开 **Run AM-Daily (dry-run)** 日志。确认两张歌单都显示「只读检查通过」，有效曲目数达到目标（默认 20 首）。试跑可能消耗模型配额，歌单和 `state.json` 都不会改动，也不会启用定时。
 2. **验证实际写入。** 确认两个 ID 指向测试歌单并已关闭自动入库。再次点 **Run workflow**，取消勾选 `dry_run`，继续保持 `force` 关闭。打开 Apple Music 确认「今日推荐」有新曲目。再看 Actions 摘要，确认 **Apple 写入**显示回读已确认，**Git 状态**中最终 `state.json` 已推送。首次运行前两张歌单都为空时，「近7天日推」仍为空是正常的。
- 3. **检查第一次定时归档。** 首次正式运行完成回读且最终状态成功推送后，定时自动启用，无需手动填 `true`。进入下一个业务日后，在 Actions 确认 GitHub 原生 `schedule` 或 **AM-Daily external schedule** 运行成功，并检查「近7天日推」是否收录上一轮曲目。同一业务日的重复运行会跳过已完成的更新。
-4. **按需暂停或恢复。** 到 **Settings → Secrets and variables → Actions → Variables**，将 `ENABLE_DAILY_SCHEDULE` 设为 `false` 可暂停每日定时。删除该变量即可恢复自动判断。两种设置下都可以手动运行。
+3. **检查定时归档。** GitHub 原生定时默认关闭。需要启用时，到 **Settings → Secrets and variables → Actions → Variables** 将 `ENABLE_DAILY_SCHEDULE` 设为 `true`。Cloudflare 外部定时在变量留空时可运行。进入下一个业务日后，在 Actions 确认对应的定时入口运行成功，并检查「近7天日推」是否收录上一轮曲目。同一业务日的重复运行会跳过已完成的更新。
+4. **按需暂停。** 将 `ENABLE_DAILY_SCHEDULE` 设为 `false` 可暂停 Cloudflare 外部定时，同时 GitHub 原生定时也不会运行。删除变量会保持 GitHub 原生定时关闭，并允许 Cloudflare 外部定时继续运行。手动运行不受影响。
 
-默认计划时间是 UTC 21:23（东京次日 06:23，北京及香港次日 05:23）。GitHub 调度可能延迟。调整 `APP_TIMEZONE` 只会改变业务日期。要改触发时间，请修改 [工作流](.github/workflows/daily_dj.yml) 的 `on.schedule`。首次正式成功前，GitHub 可能照常显示定时触发记录，工作流会提示等待首次正式更新并跳过歌单操作。
+默认计划时间是 UTC 21:23（东京次日 06:23，北京及香港次日 05:23）。GitHub 调度可能延迟。调整 `APP_TIMEZONE` 只会改变业务日期。要改触发时间，请修改 [工作流](.github/workflows/daily_dj.yml) 的 `on.schedule`。即使启用了原生定时，首次正式成功前，GitHub 仍可能显示定时触发记录，工作流会提示等待首次正式更新并跳过歌单操作。
 
- 可选用 [Cloudflare Workers Cron](infra/cloudflare/README.md) 提前触发，保留 GitHub 原生定时兜底。两路定时都受首次正式更新和暂停变量的约束。
+可选用 [Cloudflare Workers Cron](infra/cloudflare/README.md) 提前触发。GitHub 原生定时默认关闭，设置 `ENABLE_DAILY_SCHEDULE=true` 后才会启用。
 
 如果正式运行停在追加结果不确定的阶段，保留 `pending_update` 和现有歌单，并查看 Actions 日志。手动计划可以手动续跑，定时计划由下一次定时运行恢复。工作流会先只读核对，暂时缺曲时也不会盲目重发。核对期间请勿手动删歌或清空恢复计划。
 
