@@ -316,13 +316,16 @@ def validate_recommendations_payload(
         raise ValueError("字段 recommendations 不能为空数组")
 
     candidates: list[RecommendationCandidate] = []
-    for idx, item in enumerate(recommendations[:max_candidates]):
-        if not isinstance(item, dict):
-            raise ValueError(f"recommendations[{idx}] 必须是对象")  # noqa: TRY004 - 统一按响应字段校验错误处理
-        title = clean_single_line(item.get("title"))
-        artist = clean_single_line(item.get("artist"))
+    for idx, item in enumerate(recommendations):
+        if len(candidates) >= max_candidates:
+            break
+        title = item.get("title") if isinstance(item, dict) else None
+        artist = item.get("artist") if isinstance(item, dict) else None
+        title = clean_single_line(title) if isinstance(title, str) else ""
+        artist = clean_single_line(artist) if isinstance(artist, str) else ""
         if not title or not artist:
-            raise ValueError(f"recommendations[{idx}] 缺少非空字符串字段 title 或 artist")
+            logger.warning("recommendations[%s] 格式有误或缺少有效歌名或艺人，已跳过", idx)
+            continue
         reason, _ = clip_text(
             item.get("reason") if isinstance(item.get("reason"), str) else "",
             REASON_MAX_LEN,
@@ -340,14 +343,14 @@ def validate_recommendations_payload(
         candidates.append(
             RecommendationCandidate(title=title, artist=artist, reason=reason, category=category)
         )
-    if len(recommendations) < max_candidates:
+    if not candidates:
+        raise ValueError("recommendations 中没有同时包含有效歌名和艺人的条目（title / artist）")
+    if len(candidates) < max_candidates:
         logger.info(
             "大模型返回 %s 首候选（少于请求的 %s 首），将按实际候选继续校验",
-            len(recommendations),
+            len(candidates),
             max_candidates,
         )
-    elif len(recommendations) > max_candidates:
-        logger.info("大模型返回 %s 首候选，仅处理前 %s 首", len(recommendations), max_candidates)
     return theme, intro, candidates
 
 

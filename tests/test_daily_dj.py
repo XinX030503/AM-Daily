@@ -573,10 +573,10 @@ class PromptAndParsingTests(unittest.TestCase):
             ({"theme": "", "intro": "x", "recommendations": []}, "theme"),
             ({"theme": "x", "intro": "y", "recommendations": {}}, "recommendations"),
             ({"theme": "x", "intro": "y", "recommendations": []}, "不能为空"),
-            ({"theme": "x", "intro": "y", "recommendations": ["oops"]}, "必须是对象"),
+            ({"theme": "x", "intro": "y", "recommendations": ["oops"]}, "没有同时包含有效歌名和艺人"),
             (
                 {"theme": "x", "intro": "y", "recommendations": [{"title": "t"}]},
-                "title 或 artist",
+                "title / artist",
             ),
         ]
         for payload, fragment in cases:

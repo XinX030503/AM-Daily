@@ -242,6 +242,8 @@ def _analyze_selection(
     )
     if report.top_up_degraded:
         degraded.append("补选候选降级")
+    if report.search_errors:
+        degraded.append("部分候选曲库搜索出错")
     return {
         "theme": theme,
         "intro": intro,

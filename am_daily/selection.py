@@ -11,11 +11,14 @@ from .apple import (
 from .constants import (
     ALLOWED_CATEGORIES,
     CATEGORY_LABELS,
+    MAX_CONSECUTIVE_SEARCH_ERRORS,
     SEARCH_INTERVAL_SECONDS,
     TOP_UP_BUFFER_PER_CATEGORY,
     T,
 )
 from .errors import (
+    AppleAuthExpiredError,
+    AppleMusicError,
     DailyDJError,
 )
 from .matching import (
@@ -71,6 +74,7 @@ class _TrackSelector:
         self.seen_request_fps: set[str] = set()
         self.selected_song_fps: set[str] = set()
         self.search_calls = 0
+        self._consecutive_search_errors = 0
         self.skipped = {
             "recent": 0,
             "blacklist": 0,
@@ -78,6 +82,7 @@ class _TrackSelector:
             "library": 0,
             "artist": 0,
             "catalog": 0,
+            "error": 0,
         }
 
     def _catalog_call(self, func: Callable[[], T]) -> T:
@@ -85,9 +90,35 @@ class _TrackSelector:
         if self.search_calls > 0:
             self.sleep(SEARCH_INTERVAL_SECONDS)
         self.search_calls += 1
-        return func()
+        try:
+            result = func()
+        except AppleMusicError:
+            self._consecutive_search_errors += 1
+            raise
+        self._consecutive_search_errors = 0
+        return result
 
     def try_candidate(self, candidate: RecommendationCandidate, idx: int) -> Recommendation | None:
+        try:
+            return self._validate_candidate(candidate, idx)
+        except AppleAuthExpiredError:
+            raise
+        except AppleMusicError as exc:
+            self.skipped["error"] += 1
+            detail = redact(str(exc))
+            if self._consecutive_search_errors >= MAX_CONSECUTIVE_SEARCH_ERRORS:
+                raise AppleMusicError(
+                    f"Apple Music 曲库搜索连续失败 {self._consecutive_search_errors} 次，"
+                    f"已停止选歌：{detail}"
+                ) from None
+            # 搜索出错时未完成校验，可以在补选阶段重新尝试这首歌。
+            self.seen_request_fps.discard(fingerprint(candidate.title, candidate.artist))
+            logger.warning("跳过候选 #%s，Apple Music 曲库搜索失败：%s", idx, detail)
+            return None
+
+    def _validate_candidate(
+        self, candidate: RecommendationCandidate, idx: int
+    ) -> Recommendation | None:
         req_fp = fingerprint(candidate.title, candidate.artist)
         if req_fp and req_fp in self.seen_request_fps:
             logger.info("跳过重复候选 #%s：%s — %s", idx, candidate.title, candidate.artist)
@@ -296,10 +327,6 @@ def select_valid_tracks_report(
     3. 仍不足时用其他档剩余候选补齐，并记录实际分类比例；
     4. 所有候选（含补选/补齐）都走同一个 _TrackSelector，不绕过任何校验与限制。
     """
-    if len(candidates) < daily_track_count:
-        raise DailyDJError(
-            f"大模型仅返回 {len(candidates)} 首候选，少于目标 {daily_track_count} 首；已中止，未修改任何歌单"
-        )
     quotas = allocate_categories(daily_track_count)
     selector = _TrackSelector(
         apple=apple,
@@ -403,9 +430,10 @@ def select_valid_tracks_report(
     actual_counts = {cat: len(selected_by_cat[cat]) for cat in ALLOWED_CATEGORIES}
     report.picks = picks
     report.actual_counts = actual_counts
+    report.search_errors = selector.skipped["error"]
     logger.info(
         "曲库校验共搜索 %s 次，通过 %s 首；跳过：最近播放 %s、黑名单 %s、永久黑名单 %s、"
-        "资料库近期已添加 %s、同艺人 %s、曲库不匹配 %s",
+        "资料库近期已添加 %s、同艺人 %s、曲库不匹配 %s、搜索出错 %s",
         selector.search_calls,
         len(picks),
         selector.skipped["recent"],
@@ -414,6 +442,7 @@ def select_valid_tracks_report(
         selector.skipped["library"],
         selector.skipped["artist"],
         selector.skipped["catalog"],
+        report.search_errors,
     )
     ratio_text = "、".join(
         f"{cat} {actual_counts[cat]}/{len(picks) or daily_track_count}"

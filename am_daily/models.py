@@ -207,6 +207,7 @@ class SelectionReport:
     top_up_degraded: str = ""
     fallback_used: bool = False
     fallback_added: dict[str, int] = field(default_factory=dict)
+    search_errors: int = 0
 
     @property
     def actual_ratio(self) -> dict[str, float]:
