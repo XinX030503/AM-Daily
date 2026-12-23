@@ -21,7 +21,6 @@ export function createWorker(request = (...args) => fetch(...args)) {
           "User-Agent": "AM-Daily-Cron",
           "X-GitHub-Api-Version": "2022-11-28",
         },
-        redirect: "error",
         signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({ ref }),
       });

@@ -22,7 +22,7 @@ test("Cron dispatches only the dedicated automatic workflow", async () => {
   assert.equal(url, "https://api.github.com/repos/example/AM-Daily-Private/actions/workflows/external_schedule.yml/dispatches");
   assert.equal(opts.method, "POST");
   assert.equal(opts.headers.Authorization, "Bearer test-token");
-  assert.equal(opts.redirect, "error");
+  assert.equal(opts.redirect, undefined);
   assert.deepEqual(JSON.parse(opts.body), { ref: "main" });
 });
 
