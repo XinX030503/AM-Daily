@@ -19,6 +19,7 @@ from .constants import (
     PLAN_REMOVE_MAX_ROUNDS,
 )
 from .errors import (
+    AppleAuthExpiredError,
     AppleMusicError,
     PlanApplyError,
 )
@@ -393,6 +394,12 @@ def apply_update_plan(
                 "追加请求已返回，进入只读确认窗口（首次 GET + 最多 %s 次退避 GET，不立即重发）",
                 len(APPEND_CONFIRM_DELAYS),
             )
+        except AppleAuthExpiredError as exc:
+            # 首个请求明确被鉴权拒绝。部分写入由适配器返回 AppleWriteError。
+            plan["append_ambiguous"] = []
+            plan["ambiguous_at"] = ""
+            _persist_cleared_intent_best_effort(persist_intent, "今日歌单")
+            raise PlanApplyError(redact(str(exc))) from None
         except Exception as exc:  # noqa: BLE001 - 按错误是否明确未写入分类处理
             post_may_have_written = _write_error_may_have_written(exc)
             if post_may_have_written:

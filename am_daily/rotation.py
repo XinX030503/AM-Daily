@@ -16,6 +16,7 @@ from .constants import (
     PLAN_APPEND_MAX_ROUNDS,
 )
 from .errors import (
+    AppleAuthExpiredError,
     AppleMusicError,
     AppleWriteError,
 )
@@ -281,6 +282,12 @@ def archive_yesterday_tracks(
                         attempts,
                         PLAN_APPEND_MAX_ROUNDS,
                     )
+                except AppleAuthExpiredError:
+                    if plan is not None:
+                        plan["archive_ambiguous"] = []
+                        plan["ambiguous_at"] = ""
+                    _persist_cleared_intent_best_effort(persist_intent, "「近7天日推」")
+                    raise
                 except Exception as exc:  # noqa: BLE001 - 按错误是否明确未写入分类处理
                     post_may_have_written = _write_error_may_have_written(exc)
                     if post_may_have_written:

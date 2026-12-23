@@ -28,6 +28,7 @@ from daily_dj import (
     parse_catalog_song,
     parse_library_track,
     parse_recently_added,
+    redact,
     register_secret,
     summarize_music_items,
 )
@@ -764,14 +765,16 @@ class AppleMusicClient:
                     with_user_token=True,
                     max_attempts=max_attempts,
                 )
-            except AppleWriteError as exc:
-                if start and not exc.may_have_written:
+            except (AppleAuthExpiredError, AppleWriteError) as exc:
+                if start and (isinstance(exc, AppleAuthExpiredError) or not exc.may_have_written):
                     # An earlier batch already succeeded. The caller cannot safely
                     # treat the whole operation as rejected or retry all its tracks.
                     raise AppleWriteError(
-                        "部分曲目批次已提交，后续批次被拒绝，请先核对歌单",
+                        f"部分曲目批次已提交，后续批次被拒绝：{redact(str(exc))}",
                         may_have_written=True,
-                        status_code=exc.status_code,
+                        status_code=401
+                        if isinstance(exc, AppleAuthExpiredError)
+                        else exc.status_code,
                     ) from None
                 raise
             logger.info(
