@@ -394,6 +394,28 @@ def cleanup_expired_history(
     return len(delete_ids)
 
 
+def _prune_and_cleanup_history(
+    apple: AppleAdapter,
+    state: dict[str, Any],
+    *,
+    today: date,
+    history_playlist_id: str,
+    history_retention_days: int,
+) -> tuple[int, int]:
+    # 先计算需要清理的记录，只有歌单清理成功后才把结果写回 state。
+    staged = {"history": state.get("history", [])}
+    expired = prune_history_state(staged, today, history_retention_days)
+    deleted = cleanup_expired_history(
+        apple,
+        state,
+        expired_entries=expired,
+        history_playlist_id=history_playlist_id,
+        history_retention_days=history_retention_days,
+    )
+    state["history"] = staged["history"]
+    return deleted, len(expired)
+
+
 def roll_playlists(
     apple: AppleAdapter,
     state: dict[str, Any],
@@ -426,11 +448,10 @@ def roll_playlists(
     )
 
     # 3. 清理 state 中超过 HISTORY_RETENTION_DAYS 的记录，并删除「近7天日推」中的超期曲目
-    expired_entries = prune_history_state(state, today, history_retention_days)
-    cleanup_expired_history(
+    _, expired_count = _prune_and_cleanup_history(
         apple,
         state,
-        expired_entries=expired_entries,
+        today=today,
         history_playlist_id=history_playlist_id,
         history_retention_days=history_retention_days,
     )
@@ -484,7 +505,7 @@ def roll_playlists(
     return {
         "description": description,
         "archived": archive_stats["archived"],
-        "history_deleted": len(expired_entries),
+        "history_deleted": expired_count,
     }
 
 

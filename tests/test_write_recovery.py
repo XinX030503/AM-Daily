@@ -121,3 +121,23 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaises(dj.AppleAuthExpiredError):
                 client.add_tracks_to_playlist("p.test", ["101"])
         self.assertEqual(len(requests), 1)
+
+    def test_failed_expiry_delete_is_retried_later(self):
+        for day in (1, 2, 3):
+            self.run_day(day)
+        # Day 4 archives but its readback lags, so a marker is persisted.
+        self.fail_posts("history", dj.AppleWriteError("502", may_have_written=True), applied=True)
+        self.apple.stale_reads_after_add["history"] = 5
+        with self.assertRaises(dj.PlanApplyError):
+            self.run_day(4)
+        self.apple.stale_reads_after_add.clear()
+        # Day 5 confirms the marker, then the expiry DELETE fails.
+        self.apple.remove_behaviors = [("history", "raise_before")]
+        with self.assertRaises(dj.PlanApplyError):
+            self.run_day(5)
+        self.assertIn("101", {row["catalog_id"] for row in self.state()["history"]})
+        self.assertEqual(self.run_day(6), 0)
+        self.assertEqual(
+            set(self.ids("history")), {row["catalog_id"] for row in self.state()["history"]}
+        )
+        self.assertNotIn("101", self.ids("history"))

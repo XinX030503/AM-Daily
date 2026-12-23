@@ -37,9 +37,9 @@ from .rotation import (
     _persist_intent_or_raise,
     _plan_now_iso,
     _poll_for_missing_ids,
+    _prune_and_cleanup_history,
     _write_error_may_have_written,
     archive_yesterday_tracks,
-    cleanup_expired_history,
 )
 from .security import (
     logger,
@@ -47,7 +47,6 @@ from .security import (
 )
 from .state import (
     parse_iso_date,
-    prune_history_state,
     prune_recommended_ledger,
 )
 from .text import (
@@ -301,11 +300,10 @@ def apply_update_plan(
                 persist_intent=persist_intent,
             )
             archived = archive_stats["archived"]
-            expired_entries = prune_history_state(state, today, history_retention_days)
-            history_deleted = cleanup_expired_history(
+            history_deleted, _ = _prune_and_cleanup_history(
                 apple,
                 state,
-                expired_entries=expired_entries,
+                today=today,
                 history_playlist_id=history_playlist_id,
                 history_retention_days=history_retention_days,
             )
